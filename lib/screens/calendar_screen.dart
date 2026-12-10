@@ -106,7 +106,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   child: PCard(
                     padding: const EdgeInsets.all(20),
                     gradient: LinearGradient(
-                      colors: [p.info.withValues(alpha: 0.18), p.surface],
+                      colors: [p.surface2, p.surface],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),

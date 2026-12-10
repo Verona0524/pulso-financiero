@@ -22,13 +22,13 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const dark = Palette(
-    bg: Color(0xFF0A0E14),
-    surface: Color(0xFF111821),
-    surface2: Color(0xFF18212D),
-    border: Color(0xFF222C3A),
-    text: Color(0xFFE9EEF5),
-    muted: Color(0xFF8B98A9),
-    faint: Color(0xFF5A6677),
+    bg: Color(0xFF000000),
+    surface: Color(0xFF111111),
+    surface2: Color(0xFF1C1C1C),
+    border: Color(0xFF2A2A2A),
+    text: Color(0xFFF2F2F2),
+    muted: Color(0xFF9A9A9A),
+    faint: Color(0xFF666666),
     accent: Color(0xFF3DDC97),
     up: Color(0xFF3DDC97),
     down: Color(0xFFFF6B6B),
