@@ -1,0 +1,126 @@
+import 'package:http/http.dart' as http;
+
+import '../models.dart';
+
+/// Cliente del API SDMX público del Banco de Pagos Internacionales (BIS).
+/// No necesita clave. Documentación: https://stats.bis.org/api-doc/v1/
+///
+/// Series usadas:
+///  - WS_CBPOL: tasas de política monetaria de bancos centrales.
+///  - WS_LONG_CPI: índice de precios al consumidor (628 = índice,
+///    771 = variación anual %).
+class BisApi {
+  static const _base = 'https://stats.bis.org/api/v1/data';
+  final http.Client _client;
+
+  BisApi([http.Client? client]) : _client = client ?? http.Client();
+
+  Future<List<Observation>> fetch(String flow, String key,
+      {int lastN = 36}) async {
+    final uri = Uri.parse(
+        '$_base/$flow/$key/all?lastNObservations=$lastN&detail=dataonly&format=csv');
+    final res = await _client.get(uri, headers: {
+      'Accept': 'application/vnd.sdmx.data+csv;version=1.0.0, text/csv',
+    }).timeout(const Duration(seconds: 25));
+    if (res.statusCode == 404) return const []; // Serie sin datos
+    if (res.statusCode != 200) {
+      throw BisException('BIS respondió ${res.statusCode} para $flow/$key');
+    }
+    return parseSdmxCsv(res.body);
+  }
+
+  Future<List<Observation>> policyRateMonthly(String cc) =>
+      fetch('WS_CBPOL', 'M.$cc', lastN: 36);
+
+  Future<Observation?> policyRateLatest(String cc) async {
+    final l = await fetch('WS_CBPOL', 'D.$cc', lastN: 1);
+    return l.isEmpty ? null : l.last;
+  }
+
+  Future<List<Observation>> inflationYoY(String cc) =>
+      fetch('WS_LONG_CPI', 'M.$cc.771', lastN: 36);
+
+  Future<List<Observation>> cpiIndex(String cc) =>
+      fetch('WS_LONG_CPI', 'M.$cc.628', lastN: 37);
+}
+
+class BisException implements Exception {
+  final String message;
+  BisException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Lee un CSV SDMX y devuelve las observaciones ordenadas por fecha.
+/// Busca las columnas TIME_PERIOD y OBS_VALUE por nombre.
+List<Observation> parseSdmxCsv(String body) {
+  final lines = body
+      .split(RegExp(r'\r?\n'))
+      .where((l) => l.trim().isNotEmpty)
+      .toList();
+  if (lines.isEmpty) return const [];
+  final header = _splitCsvLine(lines.first);
+  final ti = header.indexOf('TIME_PERIOD');
+  final vi = header.indexOf('OBS_VALUE');
+  if (ti < 0 || vi < 0) {
+    throw BisException('Formato CSV inesperado: ${lines.first}');
+  }
+  final out = <Observation>[];
+  for (final line in lines.skip(1)) {
+    final cols = _splitCsvLine(line);
+    if (cols.length <= ti || cols.length <= vi) continue;
+    final v = double.tryParse(cols[vi]);
+    final d = parsePeriod(cols[ti]);
+    if (v != null && d != null) out.add(Observation(d, v));
+  }
+  out.sort((a, b) => a.date.compareTo(b.date));
+  return out;
+}
+
+/// Convierte "2026-11", "2026-11-28" o "2026" en fecha.
+DateTime? parsePeriod(String p) {
+  final parts = p.trim().split('-');
+  try {
+    final y = int.parse(parts[0]);
+    final m = parts.length > 1 ? int.parse(parts[1]) : 1;
+    final d = parts.length > 2 ? int.parse(parts[2]) : 1;
+    return DateTime(y, m, d);
+  } catch (_) {
+    return null;
+  }
+}
+
+List<String> _splitCsvLine(String line) {
+  final out = <String>[];
+  final buf = StringBuffer();
+  var quoted = false;
+  for (var i = 0; i < line.length; i++) {
+    final ch = line[i];
+    if (ch == '"') {
+      if (quoted && i + 1 < line.length && line[i + 1] == '"') {
+        buf.write('"');
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (ch == ',' && !quoted) {
+      out.add(buf.toString());
+      buf.clear();
+    } else {
+      buf.write(ch);
+    }
+  }
+  out.add(buf.toString());
+  return out;
+}
+
+/// Inflación mensual (%) a partir del índice de precios.
+List<Observation> monthOverMonth(List<Observation> index) {
+  final out = <Observation>[];
+  for (var i = 1; i < index.length; i++) {
+    final prev = index[i - 1].value;
+    if (prev == 0) continue;
+    out.add(Observation(index[i].date, (index[i].value / prev - 1) * 100));
+  }
+  return out;
+}
