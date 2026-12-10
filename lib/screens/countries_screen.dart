@@ -13,30 +13,34 @@ class CountriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Países')),
-      body: ListView(children: [
-        StatusBanner(state: state),
-        for (final c in countries)
-          Builder(builder: (context) {
-            final s = state.data[c.code];
-            final yoy = s?.lastYoY;
-            final rate = s?.currentRate;
-            return ListTile(
-              leading: Text(c.flag, style: const TextStyle(fontSize: 28)),
-              title: Text(c.name),
-              subtitle: Text(c.centralBank),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('IPC ${yoy == null ? '—' : fmtPct(yoy.value)}'),
-                  Text('Tasa ${rate == null ? '—' : fmtPct(rate.value)}'),
-                ],
-              ),
-              onTap: () => openCountry(context, state, c.code),
-            );
-          }),
-        const SourceNote(),
-      ]),
+      body: ListView(
+        children: [
+          StatusBanner(state: state),
+          for (final c in countries)
+            Builder(
+              builder: (context) {
+                final s = state.data[c.code];
+                final yoy = s?.lastYoY;
+                final rate = s?.currentRate;
+                return ListTile(
+                  leading: Text(c.flag, style: const TextStyle(fontSize: 28)),
+                  title: Text(c.name),
+                  subtitle: Text(c.centralBank),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('IPC ${yoy == null ? '—' : fmtPct(yoy.value)}'),
+                      Text('Tasa ${rate == null ? '—' : fmtPct(rate.value)}'),
+                    ],
+                  ),
+                  onTap: () => openCountry(context, state, c.code),
+                );
+              },
+            ),
+          const SourceNote(),
+        ],
+      ),
     );
   }
 }

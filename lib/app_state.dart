@@ -40,13 +40,15 @@ class AppState extends ChangeNotifier {
     final seen = prefs.getStringList('seen') ?? [];
     _seen = {
       for (final s in seen)
-        if (s.contains('=')) s.split('=')[0]: s.split('=')[1]
+        if (s.contains('=')) s.split('=')[0]: s.split('=')[1],
     };
     data = await repo.loadCached();
     notifyListeners();
-    final stale = data.isEmpty ||
-        data.values.any((s) =>
-            DateTime.now().difference(s.fetchedAt) > DataRepository.maxAge);
+    final stale =
+        data.isEmpty ||
+        data.values.any(
+          (s) => DateTime.now().difference(s.fetchedAt) > DataRepository.maxAge,
+        );
     if (stale) await refresh();
     _computeUnseen();
   }
@@ -79,8 +81,15 @@ class AppState extends ChangeNotifier {
             'Mensual: ${fmtPct(mom.value)}',
           if (prev != null) 'Mes anterior: ${fmtPct(prev.value)}',
         ];
-        items.add(NewsItem(c, 'Inflación de ${monthName(yoy.date)}',
-            parts.join(' · '), yoy.date, false));
+        items.add(
+          NewsItem(
+            c,
+            'Inflación de ${monthName(yoy.date)}',
+            parts.join(' · '),
+            yoy.date,
+            false,
+          ),
+        );
       }
       final rate = s.currentRate;
       final prevRate = s.previousRate;
@@ -100,13 +109,16 @@ class AppState extends ChangeNotifier {
         } else {
           title = '${c.rateName} sin cambios';
         }
-        items.add(NewsItem(
+        items.add(
+          NewsItem(
             c,
             title,
             'Vigente: ${fmtPct(rate.value)}'
-                '${prevRate != null ? ' (antes ${fmtPct(prevRate.value)})' : ''}',
+            '${prevRate != null ? ' (antes ${fmtPct(prevRate.value)})' : ''}',
             date,
-            true));
+            true,
+          ),
+        );
       }
     }
     items.sort((a, b) => b.date.compareTo(a.date));
@@ -124,8 +136,15 @@ class AppState extends ChangeNotifier {
         final key = '${c.code}.cpi';
         final period = yoy.date.toIso8601String().substring(0, 7);
         if (_seen.containsKey(key) && _seen[key] != period) {
-          unseen.add(NewsItem(c, 'Nuevo dato de inflación',
-              '${monthName(yoy.date)}: ${fmtPct(yoy.value)}', yoy.date, false));
+          unseen.add(
+            NewsItem(
+              c,
+              'Nuevo dato de inflación',
+              '${monthName(yoy.date)}: ${fmtPct(yoy.value)}',
+              yoy.date,
+              false,
+            ),
+          );
         }
         _seen.putIfAbsent(key, () => period);
       }
@@ -134,8 +153,15 @@ class AppState extends ChangeNotifier {
         final key = '${c.code}.rate';
         final v = rate.value.toStringAsFixed(2);
         if (_seen.containsKey(key) && _seen[key] != v) {
-          unseen.add(NewsItem(c, 'Cambio en ${c.rateName.toLowerCase()}',
-              'Ahora: ${fmtPct(rate.value)}', rate.date, true));
+          unseen.add(
+            NewsItem(
+              c,
+              'Cambio en ${c.rateName.toLowerCase()}',
+              'Ahora: ${fmtPct(rate.value)}',
+              rate.date,
+              true,
+            ),
+          );
         }
         _seen.putIfAbsent(key, () => v);
       }
@@ -149,8 +175,10 @@ class AppState extends ChangeNotifier {
       final s = data[c.code];
       if (s == null) continue;
       if (s.lastYoY != null) {
-        _seen['${c.code}.cpi'] =
-            s.lastYoY!.date.toIso8601String().substring(0, 7);
+        _seen['${c.code}.cpi'] = s.lastYoY!.date.toIso8601String().substring(
+          0,
+          7,
+        );
       }
       if (s.currentRate != null) {
         _seen['${c.code}.rate'] = s.currentRate!.value.toStringAsFixed(2);
@@ -163,8 +191,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> _persistSeen() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-        'seen', [for (final e in _seen.entries) '${e.key}=${e.value}']);
+    await prefs.setStringList('seen', [
+      for (final e in _seen.entries) '${e.key}=${e.value}',
+    ]);
   }
 
   Future<void> setFavorite(String code) async {
@@ -175,8 +204,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> toggleAlertCountry(String code, bool on) async {
     on ? alertCountries.add(code) : alertCountries.remove(code);
-    (await SharedPreferences.getInstance())
-        .setStringList('alertCountries', alertCountries.toList());
+    (await SharedPreferences.getInstance()).setStringList(
+      'alertCountries',
+      alertCountries.toList(),
+    );
     notifyListeners();
   }
 
@@ -195,11 +226,23 @@ class AppState extends ChangeNotifier {
 }
 
 const _months = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-  'septiembre', 'octubre', 'noviembre', 'diciembre'
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
 ];
 
 String monthName(DateTime d) => '${_months[d.month - 1]} ${d.year}';
-String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}';
-bool sameMonth(DateTime a, DateTime b) => a.year == b.year && a.month == b.month;
+String shortDate(DateTime d) =>
+    '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}';
+bool sameMonth(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month;
 String fmtPct(double v) => '${v.toStringAsFixed(2).replaceAll('.', ',')}%';

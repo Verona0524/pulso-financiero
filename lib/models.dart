@@ -62,13 +62,13 @@ class CountrySnapshot {
   }
 
   Map<String, dynamic> toJson() => {
-        'country': country.code,
-        'policyRate': policyRate.map((e) => e.toJson()).toList(),
-        'latestPolicyRate': latestPolicyRate?.toJson(),
-        'inflationYoY': inflationYoY.map((e) => e.toJson()).toList(),
-        'inflationMoM': inflationMoM.map((e) => e.toJson()).toList(),
-        'fetchedAt': fetchedAt.toIso8601String(),
-      };
+    'country': country.code,
+    'policyRate': policyRate.map((e) => e.toJson()).toList(),
+    'latestPolicyRate': latestPolicyRate?.toJson(),
+    'inflationYoY': inflationYoY.map((e) => e.toJson()).toList(),
+    'inflationMoM': inflationMoM.map((e) => e.toJson()).toList(),
+    'fetchedAt': fetchedAt.toIso8601String(),
+  };
 
   static CountrySnapshot fromJson(Map<String, dynamic> j, Country c) {
     List<Observation> list(String k) => (j[k] as List)

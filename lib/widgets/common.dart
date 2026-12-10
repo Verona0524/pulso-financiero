@@ -18,16 +18,21 @@ class StatusBanner extends StatelessWidget {
       child: ListTile(
         leading: Icon(Icons.cloud_off, color: scheme.onErrorContainer),
         title: Text(
-            state.data.isEmpty
-                ? 'No se pudieron descargar los datos'
-                : 'Algunos datos no se actualizaron',
-            style: TextStyle(color: scheme.onErrorContainer)),
-        subtitle: Text(state.errors.join('\n'),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: scheme.onErrorContainer)),
+          state.data.isEmpty
+              ? 'No se pudieron descargar los datos'
+              : 'Algunos datos no se actualizaron',
+          style: TextStyle(color: scheme.onErrorContainer),
+        ),
+        subtitle: Text(
+          state.errors.join('\n'),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: scheme.onErrorContainer),
+        ),
         trailing: TextButton(
-            onPressed: state.refresh, child: const Text('Reintentar')),
+          onPressed: state.refresh,
+          child: const Text('Reintentar'),
+        ),
       ),
     );
   }
@@ -37,13 +42,13 @@ class SourceNote extends StatelessWidget {
   const SourceNote({super.key});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          'Fuente: Banco de Pagos Internacionales (BIS), datos oficiales de '
-          'bancos centrales e institutos de estadística. Puede haber unos días '
-          'de retraso frente al anuncio oficial.',
-          style: Theme.of(context).textTheme.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-      );
+    padding: const EdgeInsets.all(16),
+    child: Text(
+      'Fuente: Banco de Pagos Internacionales (BIS), datos oficiales de '
+      'bancos centrales e institutos de estadística. Puede haber unos días '
+      'de retraso frente al anuncio oficial.',
+      style: Theme.of(context).textTheme.bodySmall,
+      textAlign: TextAlign.center,
+    ),
+  );
 }

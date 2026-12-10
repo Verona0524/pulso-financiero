@@ -23,7 +23,9 @@ class DataRepository {
       return {
         for (final e in map.entries)
           e.key: CountrySnapshot.fromJson(
-              e.value as Map<String, dynamic>, countryByCode(e.key)),
+            e.value as Map<String, dynamic>,
+            countryByCode(e.key),
+          ),
       };
     } catch (_) {
       return {};
@@ -32,14 +34,18 @@ class DataRepository {
 
   Future<void> _save(Map<String, CountrySnapshot> data) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_cacheKey,
-        jsonEncode({for (final e in data.entries) e.key: e.value.toJson()}));
+    await prefs.setString(
+      _cacheKey,
+      jsonEncode({for (final e in data.entries) e.key: e.value.toJson()}),
+    );
   }
 
   Future<CountrySnapshot> fetchCountry(Country c) async {
     final results = await Future.wait([
       api.policyRateMonthly(c.code),
-      api.policyRateLatest(c.code).then((o) => o == null ? <Observation>[] : [o]),
+      api
+          .policyRateLatest(c.code)
+          .then((o) => o == null ? <Observation>[] : [o]),
       api.inflationYoY(c.code),
       api.cpiIndex(c.code),
     ]);
@@ -55,16 +61,19 @@ class DataRepository {
 
   /// Actualiza todos los países. Si alguno falla, conserva el dato en caché.
   Future<(Map<String, CountrySnapshot>, List<String>)> refreshAll(
-      Map<String, CountrySnapshot> current) async {
+    Map<String, CountrySnapshot> current,
+  ) async {
     final next = Map<String, CountrySnapshot>.from(current);
     final errors = <String>[];
-    await Future.wait(countries.map((c) async {
-      try {
-        next[c.code] = await fetchCountry(c);
-      } catch (e) {
-        errors.add('${c.name}: $e');
-      }
-    }));
+    await Future.wait(
+      countries.map((c) async {
+        try {
+          next[c.code] = await fetchCountry(c);
+        } catch (e) {
+          errors.add('${c.name}: $e');
+        }
+      }),
+    );
     await _save(next);
     return (next, errors);
   }

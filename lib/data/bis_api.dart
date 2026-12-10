@@ -15,13 +15,22 @@ class BisApi {
 
   BisApi([http.Client? client]) : _client = client ?? http.Client();
 
-  Future<List<Observation>> fetch(String flow, String key,
-      {int lastN = 36}) async {
+  Future<List<Observation>> fetch(
+    String flow,
+    String key, {
+    int lastN = 36,
+  }) async {
     final uri = Uri.parse(
-        '$_base/$flow/$key/all?lastNObservations=$lastN&detail=dataonly&format=csv');
-    final res = await _client.get(uri, headers: {
-      'Accept': 'application/vnd.sdmx.data+csv;version=1.0.0, text/csv',
-    }).timeout(const Duration(seconds: 25));
+      '$_base/$flow/$key/all?lastNObservations=$lastN&detail=dataonly&format=csv',
+    );
+    final res = await _client
+        .get(
+          uri,
+          headers: {
+            'Accept': 'application/vnd.sdmx.data+csv;version=1.0.0, text/csv',
+          },
+        )
+        .timeout(const Duration(seconds: 25));
     if (res.statusCode == 404) return const []; // Serie sin datos
     if (res.statusCode != 200) {
       throw BisException('BIS respondió ${res.statusCode} para $flow/$key');
