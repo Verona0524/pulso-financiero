@@ -35,7 +35,7 @@ class BisApi {
     if (res.statusCode != 200) {
       throw BisException('BIS respondió ${res.statusCode} para $flow/$key');
     }
-    return parseSdmxCsv(res.body);
+    return parseSdmx(res.body);
   }
 
   Future<List<Observation>> policyRateMonthly(String cc) =>
@@ -58,6 +58,26 @@ class BisException implements Exception {
   BisException(this.message);
   @override
   String toString() => message;
+}
+
+/// Lee la respuesta del BIS: XML SDMX (formato por defecto del API) o CSV.
+List<Observation> parseSdmx(String body) {
+  final t = body.trimLeft();
+  return t.startsWith('<') ? parseSdmxXml(t) : parseSdmxCsv(t);
+}
+
+/// Lee el XML SDMX "structure specific" (elementos `Obs` con TIME_PERIOD y OBS_VALUE).
+List<Observation> parseSdmxXml(String body) {
+  final out = <Observation>[];
+  final attr = RegExp(r'(\w+)="([^"]*)"');
+  for (final m in RegExp(r'<(?:\w+:)?Obs\s([^>]*)>').allMatches(body)) {
+    final a = {for (final x in attr.allMatches(m[1]!)) x[1]!: x[2]!};
+    final d = parsePeriod(a['TIME_PERIOD'] ?? '');
+    final v = double.tryParse(a['OBS_VALUE'] ?? '');
+    if (d != null && v != null && !v.isNaN) out.add(Observation(d, v));
+  }
+  out.sort((a, b) => a.date.compareTo(b.date));
+  return out;
 }
 
 /// Lee un CSV SDMX y devuelve las observaciones ordenadas por fecha.

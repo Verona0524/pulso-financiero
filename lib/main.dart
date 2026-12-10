@@ -7,6 +7,7 @@ import 'screens/calendar_screen.dart';
 import 'screens/countries_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/markets_screen.dart';
+import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,21 +19,26 @@ void main() {
 class PulsoApp extends StatelessWidget {
   final AppState state;
   final MarketState market;
-  const PulsoApp({super.key, required this.state, required this.market});
+  final ThemeMode themeMode;
+  const PulsoApp({
+    super.key,
+    required this.state,
+    required this.market,
+    this.themeMode = ThemeMode.dark,
+  });
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF0B6E4F);
-    return MaterialApp(
-      title: 'Pulso Financiero',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: seed,
-        brightness: Brightness.dark,
-        useMaterial3: true,
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => MaterialApp(
+        title: 'Pulso Financiero',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: state.themeMode ?? themeMode,
+        home: Shell(state: state, market: market),
       ),
-      home: Shell(state: state, market: market),
     );
   }
 }
@@ -69,45 +75,65 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
+  void go(int i) => setState(() => index = i);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.state,
       builder: (context, _) {
         final s = widget.state;
+        final p = context.pal;
         final pages = [
-          HomeScreen(state: s, market: widget.market),
+          HomeScreen(state: s, market: widget.market, onNavigate: go),
           MarketsScreen(market: widget.market),
           CountriesScreen(state: s),
           CalendarScreen(state: s),
           AlertsScreen(state: s),
         ];
         final badge = s.unseen.length;
-        final dests = [
-          ('Inicio', Icons.home_outlined, Icons.home),
+        const dests = [
           (
-            'Mercados',
-            Icons.candlestick_chart_outlined,
-            Icons.candlestick_chart,
+            'Inicio',
+            Icons.space_dashboard_outlined,
+            Icons.space_dashboard_rounded,
           ),
-          ('Países', Icons.public_outlined, Icons.public),
-          ('Calendario', Icons.event_outlined, Icons.event),
-          ('Alertas', Icons.notifications_outlined, Icons.notifications),
+          ('Mercados', Icons.show_chart_rounded, Icons.show_chart_rounded),
+          ('Países', Icons.public_outlined, Icons.public_rounded),
+          ('Calendario', Icons.event_outlined, Icons.event_rounded),
+          (
+            'Alertas',
+            Icons.notifications_none_rounded,
+            Icons.notifications_rounded,
+          ),
         ];
         Widget icon(int i, IconData d) => i == 4 && badge > 0
-            ? Badge(label: Text('$badge'), child: Icon(d))
+            ? Badge(
+                backgroundColor: p.down,
+                label: Text('$badge'),
+                child: Icon(d),
+              )
             : Icon(d);
 
-        // En pantallas anchas (Mac, iPad) se usa una barra lateral.
-        final wide = MediaQuery.sizeOf(context).width >= 800;
-        if (wide) {
+        final body = AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: KeyedSubtree(key: ValueKey(index), child: pages[index]),
+        );
+
+        // Pantallas anchas (Mac, iPad): barra lateral.
+        if (MediaQuery.sizeOf(context).width >= 800) {
           return Scaffold(
             body: Row(
               children: [
                 NavigationRail(
                   selectedIndex: index,
-                  onDestinationSelected: (i) => setState(() => index = i),
+                  onDestinationSelected: go,
                   labelType: NavigationRailLabelType.all,
+                  minWidth: 88,
+                  leading: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 12, 0, 20),
+                    child: _Logo(),
+                  ),
                   destinations: [
                     for (var i = 0; i < dests.length; i++)
                       NavigationRailDestination(
@@ -117,28 +143,57 @@ class _ShellState extends State<Shell> {
                       ),
                   ],
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(child: pages[index]),
+                VerticalDivider(width: 1, color: p.border),
+                Expanded(child: body),
               ],
             ),
           );
         }
         return Scaffold(
-          body: pages[index],
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: index,
-            onDestinationSelected: (i) => setState(() => index = i),
-            destinations: [
-              for (var i = 0; i < dests.length; i++)
-                NavigationDestination(
-                  icon: icon(i, dests[i].$2),
-                  selectedIcon: icon(i, dests[i].$3),
-                  label: dests[i].$1,
-                ),
-            ],
+          body: body,
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: p.border)),
+            ),
+            child: NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: go,
+              destinations: [
+                for (var i = 0; i < dests.length; i++)
+                  NavigationDestination(
+                    icon: icon(i, dests[i].$2),
+                    selectedIcon: icon(i, dests[i].$3),
+                    label: dests[i].$1,
+                  ),
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+class _Logo extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          colors: [p.accent, p.info],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Icon(
+        Icons.monitor_heart_outlined,
+        color: Color(0xFF04140D),
+        size: 22,
+      ),
     );
   }
 }

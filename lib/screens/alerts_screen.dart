@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/countries.dart';
+import '../ui/kit.dart';
+import '../ui/theme.dart';
 import 'home_screen.dart';
 
 class AlertsScreen extends StatelessWidget {
@@ -11,65 +13,247 @@ class AlertsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final p = context.pal;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alertas'),
-        actions: [
-          if (state.unseen.isNotEmpty)
-            TextButton(
-              onPressed: state.markAllSeen,
-              child: const Text('Marcar como vistas'),
+      body: SafeArea(
+        bottom: false,
+        child: ContentWidth(
+          max: 820,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Alertas', style: t.headlineLarge),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Datos nuevos desde tu última visita',
+                            style: t.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (state.unseen.isNotEmpty)
+                      TextButton(
+                        onPressed: state.markAllSeen,
+                        child: const Text('Marcar leídas'),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: state.unseen.isEmpty
+                    ? PCard(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: p.up.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.done_all_rounded, color: p.up),
+                            ),
+                            const SizedBox(height: 14),
+                            Text('Estás al día', style: t.titleMedium),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Cuando salga un dato nuevo de los países que sigues, '
+                              'lo verás aquí.',
+                              style: t.bodySmall,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      )
+                    : PCard(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < state.unseen.length; i++) ...[
+                              if (i > 0) Divider(indent: 68, color: p.border),
+                              ListTile(
+                                leading: CountryBadge(
+                                  state.unseen[i].country.code,
+                                ),
+                                title: Text(
+                                  '${state.unseen[i].country.name}: ${state.unseen[i].title}',
+                                  style: t.titleSmall,
+                                ),
+                                subtitle: Text(
+                                  state.unseen[i].detail,
+                                  style: t.bodySmall,
+                                ),
+                                trailing: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: p.accent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                onTap: () => openCountry(
+                                  context,
+                                  state,
+                                  state.unseen[i].country.code,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+              ),
+              const SectionHeader('Qué quiero seguir'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: PCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      _SwitchRow(
+                        icon: Icons.account_balance_rounded,
+                        color: p.info,
+                        title: 'Decisiones de tasas',
+                        subtitle: 'Cuando un banco central sube o baja su tasa',
+                        value: state.alertRates,
+                        onChanged: (v) => state.setAlertTypes(rates: v),
+                      ),
+                      Divider(indent: 68, color: p.border),
+                      _SwitchRow(
+                        icon: Icons.local_offer_outlined,
+                        color: p.warn,
+                        title: 'Datos de inflación',
+                        subtitle: 'Cada nuevo dato mensual del IPC',
+                        value: state.alertInflation,
+                        onChanged: (v) => state.setAlertTypes(inflation: v),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SectionHeader('Países'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in countries)
+                      _CountryToggle(
+                        code: c.code,
+                        name: c.name,
+                        selected: state.alertCountries.contains(c.code),
+                        onTap: () => state.toggleAlertCountry(
+                          c.code,
+                          !state.alertCountries.contains(c.code),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title, subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _SwitchRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
             ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: t.titleSmall),
+                Text(subtitle, style: t.bodySmall),
+              ],
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
-      body: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('Novedades', style: t.titleMedium),
-          ),
-          if (state.unseen.isEmpty)
-            const ListTile(
-              leading: Icon(Icons.check_circle_outline),
-              title: Text('Estás al día'),
-              subtitle: Text(
-                'Te avisaremos aquí cuando salga un dato nuevo de los países que sigues.',
-              ),
+    );
+  }
+}
+
+class _CountryToggle extends StatelessWidget {
+  final String code, name;
+  final bool selected;
+  final VoidCallback onTap;
+  const _CountryToggle({
+    required this.code,
+    required this.name,
+    required this.selected,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final t = Theme.of(context).textTheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+        decoration: BoxDecoration(
+          color: selected ? p.accent.withValues(alpha: 0.12) : p.surface,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: selected ? p.accent : p.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CountryBadge(code, size: 26),
+            const SizedBox(width: 8),
+            Text(name, style: t.labelLarge),
+            const SizedBox(width: 6),
+            Icon(
+              selected ? Icons.check_rounded : Icons.add_rounded,
+              size: 16,
+              color: selected ? p.accent : p.muted,
             ),
-          for (final n in state.unseen)
-            ListTile(
-              leading: CircleAvatar(child: Text(n.country.flag)),
-              title: Text('${n.country.name}: ${n.title}'),
-              subtitle: Text(n.detail),
-              onTap: () => openCountry(context, state, n.country.code),
-            ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('Qué quiero seguir', style: t.titleMedium),
-          ),
-          SwitchListTile(
-            title: const Text('Decisiones de tasas de interés'),
-            value: state.alertRates,
-            onChanged: (v) => state.setAlertTypes(rates: v),
-          ),
-          SwitchListTile(
-            title: const Text('Datos de inflación'),
-            value: state.alertInflation,
-            onChanged: (v) => state.setAlertTypes(inflation: v),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('Países', style: t.titleMedium),
-          ),
-          for (final c in countries)
-            CheckboxListTile(
-              secondary: Text(c.flag, style: const TextStyle(fontSize: 24)),
-              title: Text(c.name),
-              value: state.alertCountries.contains(c.code),
-              onChanged: (v) => state.toggleAlertCountry(c.code, v ?? false),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

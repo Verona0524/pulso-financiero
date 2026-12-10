@@ -16,6 +16,12 @@ Países de la v1: Colombia, Estados Unidos, zona euro, México, Brasil, Chile y 
 - **Alertas:** novedades desde la última vez que abriste la app y qué países e indicadores seguir.
 - **Ajustes:** país favorito y actualización manual.
 
+## Diseño
+- Modo oscuro por defecto (también claro y "según el sistema", en Ajustes).
+- Tipografía Inter (licencia OFL, en `assets/fonts`), cifras de ancho fijo.
+- Colores y componentes en `lib/ui/` (`theme.dart`, `kit.dart`).
+- Capturas en `test/screens/shots/`. Para regenerarlas: `flutter test test/screens --update-goldens`.
+
 ## Datos
 - API pública del Banco de Pagos Internacionales (BIS), sin clave:
   - `WS_CBPOL`: tasas de política monetaria.

@@ -1,30 +1,12 @@
 import 'dart:async';
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/market_api.dart';
 import '../market_state.dart';
-
-String fmtNum(double v, {int dec = 2}) {
-  final s = v.toStringAsFixed(dec);
-  final parts = s.split('.');
-  final intPart = parts[0].replaceAllMapped(
-    RegExp(r'(\d)(?=(\d{3})+$)'),
-    (m) => '${m[1]}.',
-  );
-  return parts.length > 1 ? '$intPart,${parts[1]}' : intPart;
-}
-
-String fmtChange(double? v) => v == null
-    ? ''
-    : '${v >= 0 ? '+' : ''}${v.toStringAsFixed(2).replaceAll('.', ',')}%';
-
-Color changeColor(BuildContext c, double? v) => v == null || v == 0
-    ? Theme.of(c).colorScheme.onSurfaceVariant
-    : v > 0
-    ? Colors.green.shade600
-    : Colors.red.shade600;
+import '../ui/format.dart';
+import '../ui/kit.dart';
+import '../ui/theme.dart';
 
 class MarketsScreen extends StatefulWidget {
   final MarketState market;
@@ -34,52 +16,58 @@ class MarketsScreen extends StatefulWidget {
 }
 
 class _MarketsScreenState extends State<MarketsScreen> {
+  int tab = 0;
+
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: ListenableBuilder(
-        listenable: widget.market,
-        builder: (context, _) {
-          final m = widget.market;
-          final upd = m.lastUpdate;
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Mercados'),
-              actions: [
-                if (upd != null)
+    final t = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: widget.market,
+      builder: (context, _) {
+        final m = widget.market;
+        final upd = m.lastUpdate;
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: ContentWidth(
+              max: 820,
+              child: Column(
+                children: [
                   Padding(
-                    padding: const EdgeInsets.only(right: 16),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.circle,
-                          size: 8,
-                          color: m.running ? Colors.green : Colors.grey,
+                        Expanded(
+                          child: Text('Mercados', style: t.headlineLarge),
                         ),
+                        LiveDot(active: m.running),
                         const SizedBox(width: 6),
                         Text(
-                          '${upd.hour.toString().padLeft(2, '0')}:'
-                          '${upd.minute.toString().padLeft(2, '0')}:'
-                          '${upd.second.toString().padLeft(2, '0')}',
-                          style: Theme.of(context).textTheme.bodySmall,
+                          upd == null
+                              ? 'Conectando…'
+                              : m.running
+                              ? 'En vivo · ${hhmmss(upd)}'
+                              : 'Pausado',
+                          style: t.labelMedium?.copyWith(fontFeatures: tabular),
                         ),
                       ],
                     ),
                   ),
-              ],
-              bottom: const TabBar(
-                tabs: [
-                  Tab(text: 'Resumen'),
-                  Tab(text: 'Acciones EE. UU.'),
-                  Tab(text: 'Forex'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Segmented(
+                      labels: const ['Resumen', 'Acciones', 'Forex'],
+                      index: tab,
+                      onChanged: (i) => setState(() => tab = i),
+                    ),
+                  ),
+                  Expanded(child: [_Summary(m), _Stocks(m), _Forex(m)][tab]),
                 ],
               ),
             ),
-            body: TabBarView(children: [_Summary(m), _Stocks(m), _Forex(m)]),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -89,149 +77,147 @@ class _Summary extends StatelessWidget {
   const _Summary(this.m);
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
     final btc = m.quotes['BTC-USD'];
     final cop = m.quotes['USD-COP'];
     final trm = m.quotes['TRM'];
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        _BigCard(
-          title: 'Bitcoin',
-          subtitle: 'BTC/USD · Coinbase',
-          value: btc == null ? '—' : 'US\$ ${fmtNum(btc.price)}',
-          change: m.sessionChangePct('BTC-USD'),
-          changeLabel: 'desde que abriste la app',
-          history: m.history['BTC-USD'],
-          error: m.errors['BTC-USD'],
-        ),
-        _BigCard(
+        _HeroQuote(
+          badge: const SymbolBadge('USD', color: Color(0xFF3DDC97)),
           title: 'Dólar en Colombia',
-          subtitle: 'USD/COP · tasa de mercado (Coinbase)',
-          value: cop == null ? '—' : '\$ ${fmtNum(cop.price)}',
+          subtitle: 'USD/COP · mercado',
+          value: cop == null ? null : '\$${fmtNum(cop.price)}',
           change: m.sessionChangePct('USD-COP'),
-          changeLabel: 'desde que abriste la app',
           history: m.history['USD-COP'],
           error: m.errors['FX'],
-          extra: trm == null
+          footer: trm == null
               ? null
-              : 'TRM oficial vigente: \$ ${fmtNum(trm.price)} '
-                    '(desde ${trm.time.day}/${trm.time.month}/${trm.time.year})',
+              : Row(
+                  children: [
+                    Icon(Icons.verified_outlined, size: 16, color: p.info),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'TRM oficial: \$${fmtNum(trm.price)} · vigente desde ${trm.time.day} ${monthShort(trm.time)}',
+                        style: t.bodySmall?.copyWith(fontFeatures: tabular),
+                      ),
+                    ),
+                  ],
+                ),
         ),
-        if (btc != null && cop != null)
-          Card(
-            child: ListTile(
-              title: const Text('Bitcoin en pesos'),
-              subtitle: const Text('Calculado: BTC/USD × USD/COP'),
-              trailing: Text(
-                '\$ ${fmtNum(btc.price * cop.price, dec: 0)}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            'Se actualiza cada 10 segundos mientras la app está abierta. '
-            'Precios de referencia; pueden diferir de los de tu banco o casa de cambio.',
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+        const SizedBox(height: 12),
+        _HeroQuote(
+          badge: const SymbolBadge('BTC', color: Color(0xFFF7931A)),
+          title: 'Bitcoin',
+          subtitle: 'BTC/USD',
+          value: btc == null ? null : 'US\$${fmtNum(btc.price)}',
+          change: m.sessionChangePct('BTC-USD'),
+          history: m.history['BTC-USD'],
+          error: m.errors['BTC-USD'],
+          footer: btc == null || cop == null
+              ? null
+              : Text(
+                  'En pesos: \$${fmtNum(btc.price * cop.price, dec: 0)}',
+                  style: t.bodySmall?.copyWith(fontFeatures: tabular),
+                ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Se actualiza cada 10 segundos con la app abierta. La variación es '
+          'desde que la abriste. Precios de referencia; tu banco o casa de '
+          'cambio pueden usar otros.',
+          style: t.bodySmall?.copyWith(color: p.faint),
+          textAlign: TextAlign.center,
         ),
       ],
     );
   }
 }
 
-class _BigCard extends StatelessWidget {
-  final String title, subtitle, value, changeLabel;
+class _HeroQuote extends StatelessWidget {
+  final Widget badge;
+  final String title, subtitle;
+  final String? value;
   final double? change;
   final List<double>? history;
-  final String? error, extra;
-  const _BigCard({
+  final String? error;
+  final Widget? footer;
+  const _HeroQuote({
+    required this.badge,
     required this.title,
     required this.subtitle,
     required this.value,
-    required this.change,
-    required this.changeLabel,
+    this.change,
     this.history,
     this.error,
-    this.extra,
+    this.footer,
   });
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: t.titleMedium),
-            Text(subtitle, style: t.bodySmall),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              children: [
-                Text(value, style: t.headlineMedium),
-                if (change != null)
-                  Text(
-                    '${fmtChange(change)} $changeLabel',
-                    style: t.bodySmall?.copyWith(
-                      color: changeColor(context, change),
-                    ),
-                  ),
-              ],
-            ),
-            if (history != null && history!.length >= 2)
-              SizedBox(height: 60, child: Sparkline(history!)),
-            if (extra != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(extra!, style: t.bodyMedium),
-              ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'No se pudo actualizar: $error',
-                  style: t.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+    final p = context.pal;
+    return PCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              badge,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.titleMedium),
+                    Text(subtitle, style: t.bodySmall),
+                  ],
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class Sparkline extends StatelessWidget {
-  final List<double> values;
-  const Sparkline(this.values, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    final color = values.last >= values.first
-        ? Colors.green.shade600
-        : Colors.red.shade600;
-    return LineChart(
-      LineChartData(
-        gridData: const FlGridData(show: false),
-        titlesData: const FlTitlesData(show: false),
-        borderData: FlBorderData(show: false),
-        lineTouchData: const LineTouchData(enabled: false),
-        lineBarsData: [
-          LineChartBarData(
-            spots: [
-              for (var i = 0; i < values.length; i++)
-                FlSpot(i.toDouble(), values[i]),
+              ChangePill(change),
             ],
-            color: color,
-            barWidth: 2,
-            dotData: const FlDotData(show: false),
           ),
+          const SizedBox(height: 16),
+          value == null
+              ? const Skeleton(height: 40, width: 220)
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value!,
+                    style: t.displaySmall?.copyWith(fontFeatures: tabular),
+                  ),
+                ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 84,
+            child: (history?.length ?? 0) >= 2
+                ? Sparkline(history!)
+                : Center(
+                    child: Text(
+                      'Recolectando datos en vivo…',
+                      style: t.bodySmall?.copyWith(color: p.faint),
+                    ),
+                  ),
+          ),
+          if (footer != null) ...[
+            const SizedBox(height: 12),
+            Divider(color: p.border),
+            const SizedBox(height: 10),
+            footer!,
+          ],
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'No se pudo actualizar: $error',
+                style: t.bodySmall?.copyWith(color: p.down),
+              ),
+            ),
         ],
       ),
     );
@@ -244,78 +230,171 @@ class _Stocks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
     if (m.apiKey.isEmpty) return _KeyPrompt(m);
     return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: FilledButton.tonalIcon(
-            onPressed: () =>
-                showSearch(context: context, delegate: StockSearchDelegate(m)),
-            icon: const Icon(Icons.search),
-            label: const Text('Buscar cualquier acción de EE. UU.'),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            'Mi lista (${m.symbols.length}/$maxStocks, en vivo)',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ),
-        for (final s in m.symbols)
-          Dismissible(
-            key: ValueKey(s),
-            direction: DismissDirection.endToStart,
-            background: Container(
-              color: Colors.red,
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 16),
-              child: const Icon(Icons.delete, color: Colors.white),
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () =>
+              showSearch(context: context, delegate: StockSearchDelegate(m)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(14),
             ),
-            onDismissed: (_) => m.removeSymbol(s),
-            child: _StockTile(m, s),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, color: p.muted, size: 20),
+                const SizedBox(width: 10),
+                Text(
+                  'Buscar cualquier acción de EE. UU.',
+                  style: t.bodyMedium?.copyWith(color: p.faint),
+                ),
+              ],
+            ),
           ),
+        ),
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            'Desliza a la izquierda para quitar una acción. Datos de Finnhub '
-            '(plan gratuito). Toca una acción para ver el detalle.',
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
+          padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+          child: Row(
+            children: [
+              Expanded(child: Text('Mi lista', style: t.titleMedium)),
+              Text(
+                '${m.symbols.length} de $maxStocks en vivo',
+                style: t.labelMedium,
+              ),
+            ],
           ),
+        ),
+        PCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < m.symbols.length; i++) ...[
+                if (i > 0) Divider(indent: 68, color: p.border),
+                Dismissible(
+                  key: ValueKey(m.symbols[i]),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    color: p.down.withValues(alpha: 0.2),
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    child: Icon(Icons.delete_outline_rounded, color: p.down),
+                  ),
+                  onDismissed: (_) => m.removeSymbol(m.symbols[i]),
+                  child: _QuoteRow(
+                    badge: SymbolBadge(m.symbols[i]),
+                    title: m.symbols[i],
+                    subtitle:
+                        stockNames[m.symbols[i]] ??
+                        (m.errors[m.symbols[i]] ?? 'Acción de EE. UU.'),
+                    price: m.quotes[m.symbols[i]] == null
+                        ? null
+                        : 'US\$${fmtNum(m.quotes[m.symbols[i]]!.price)}',
+                    change: m.quotes[m.symbols[i]]?.changePct,
+                    history: m.history[m.symbols[i]],
+                    onTap: () => openStock(context, m, m.symbols[i]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Desliza a la izquierda para quitar una acción. Variación del día frente '
+          'al cierre anterior. Datos de Finnhub.',
+          style: t.bodySmall?.copyWith(color: p.faint),
+          textAlign: TextAlign.center,
         ),
       ],
     );
   }
 }
 
-class _StockTile extends StatelessWidget {
-  final MarketState m;
-  final String symbol;
-  const _StockTile(this.m, this.symbol);
+/// Fila de cotización: insignia, nombre, mini gráfico, precio y variación.
+class _QuoteRow extends StatelessWidget {
+  final Widget badge;
+  final String title, subtitle;
+  final String? price;
+  final double? change;
+  final List<double>? history;
+  final VoidCallback? onTap;
+  const _QuoteRow({
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+    required this.price,
+    this.change,
+    this.history,
+    this.onTap,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final q = m.quotes[symbol];
-    final err = m.errors[symbol];
-    return ListTile(
-      title: Text(symbol),
-      subtitle: Text(stockNames[symbol] ?? (err ?? '')),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            q == null ? '—' : 'US\$ ${fmtNum(q.price)}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            fmtChange(q?.changePct),
-            style: TextStyle(color: changeColor(context, q?.changePct)),
-          ),
-        ],
+    final t = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            badge,
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: t.titleSmall),
+                  Text(
+                    subtitle,
+                    style: t.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: SizedBox(
+                height: 30,
+                child: (history?.length ?? 0) >= 2
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Sparkline(
+                          history!,
+                          strokeWidth: 1.5,
+                          fill: false,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            SizedBox(
+              width: 104,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  price == null
+                      ? const Skeleton(height: 14, width: 70)
+                      : Text(
+                          price!,
+                          style: t.titleSmall?.copyWith(fontFeatures: tabular),
+                        ),
+                  const SizedBox(height: 4),
+                  ChangePill(change, compact: true),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      onTap: () => openStock(context, m, symbol),
     );
   }
 }
@@ -354,14 +433,12 @@ class StockDetailScreen extends StatelessWidget {
       builder: (context, _) {
         final q = m.quotes[symbol];
         final t = Theme.of(context).textTheme;
+        final p = context.pal;
         final inList = m.symbols.contains(symbol);
         return Scaffold(
           appBar: AppBar(
-            title: Text(symbol),
             actions: [
-              IconButton(
-                tooltip: inList ? 'Quitar de mi lista' : 'Agregar a mi lista',
-                icon: Icon(inList ? Icons.star : Icons.star_border),
+              TextButton.icon(
                 onPressed: () async {
                   if (inList) {
                     await m.removeSymbol(symbol);
@@ -373,41 +450,94 @@ class StockDetailScreen extends StatelessWidget {
                     }
                   }
                 },
+                icon: Icon(inList ? Icons.check_rounded : Icons.add_rounded),
+                label: Text(inList ? 'En mi lista' : 'Agregar a mi lista'),
               ),
+              const SizedBox(width: 8),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(name ?? stockNames[symbol] ?? symbol, style: t.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                q == null ? 'Cargando…' : 'US\$ ${fmtNum(q.price)}',
-                style: t.displaySmall,
-              ),
-              if (q?.changePct != null)
-                Text(
-                  '${fmtChange(q!.changePct)} hoy',
-                  style: t.titleMedium?.copyWith(
-                    color: changeColor(context, q.changePct),
+          body: ContentWidth(
+            max: 720,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              children: [
+                Row(
+                  children: [
+                    SymbolBadge(symbol, size: 52),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(symbol, style: t.headlineMedium),
+                          Text(
+                            name ?? stockNames[symbol] ?? 'Acción de EE. UU.',
+                            style: t.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                q == null
+                    ? const Skeleton(height: 44, width: 200)
+                    : Text(
+                        'US\$${fmtNum(q.price)}',
+                        style: t.displayMedium?.copyWith(fontFeatures: tabular),
+                      ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    ChangePill(q?.changePct),
+                    const SizedBox(width: 8),
+                    if (q?.changePct != null) Text('hoy', style: t.bodySmall),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 180,
+                  child: (m.history[symbol]?.length ?? 0) >= 2
+                      ? Sparkline(m.history[symbol]!)
+                      : Center(
+                          child: Text(
+                            'Recolectando datos en vivo…',
+                            style: t.bodySmall?.copyWith(color: p.faint),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 16),
+                if (q?.prevClose != null)
+                  PCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Stat(
+                            label: 'Cierre anterior',
+                            value: 'US\$${fmtNum(q!.prevClose!)}',
+                            valueStyle: t.titleLarge,
+                          ),
+                        ),
+                        Expanded(
+                          child: Stat(
+                            label: 'Actualizado',
+                            value: hhmmss(m.lastUpdate ?? DateTime.now()),
+                            valueStyle: t.titleLarge,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              if (q?.prevClose != null)
-                Text('Cierre anterior: US\$ ${fmtNum(q!.prevClose!)}'),
-              if (m.errors[symbol] != null)
-                Text(
-                  m.errors[symbol]!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              const SizedBox(height: 16),
-              if ((m.history[symbol]?.length ?? 0) >= 2)
-                SizedBox(height: 160, child: Sparkline(m.history[symbol]!)),
-              const SizedBox(height: 8),
-              Text(
-                'Se actualiza cada 10 segundos mientras esta pantalla está abierta.',
-                style: t.bodySmall,
-              ),
-            ],
+                if (m.errors[symbol] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      m.errors[symbol]!,
+                      style: t.bodySmall?.copyWith(color: p.down),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -422,14 +552,28 @@ class StockSearchDelegate extends SearchDelegate<String?> {
     : super(searchFieldLabel: 'Ej: Apple, NVDA, Coca-Cola');
 
   @override
+  ThemeData appBarTheme(BuildContext context) {
+    final th = Theme.of(context);
+    return th.copyWith(
+      inputDecorationTheme: const InputDecorationTheme(
+        border: InputBorder.none,
+        filled: false,
+      ),
+    );
+  }
+
+  @override
   List<Widget> buildActions(BuildContext context) => [
-    IconButton(onPressed: () => query = '', icon: const Icon(Icons.clear)),
+    IconButton(
+      onPressed: () => query = '',
+      icon: const Icon(Icons.close_rounded),
+    ),
   ];
 
   @override
   Widget buildLeading(BuildContext context) => IconButton(
     onPressed: () => close(context, null),
-    icon: const Icon(Icons.arrow_back),
+    icon: const Icon(Icons.arrow_back_rounded),
   );
 
   @override
@@ -448,6 +592,7 @@ class StockSearchDelegate extends SearchDelegate<String?> {
           .searchStocks(q, m.apiKey)
           .then(completer.complete, onError: completer.completeError);
     });
+    final t = Theme.of(context).textTheme;
     return FutureBuilder<List<StockMatch>>(
       future: completer.future,
       builder: (context, snap) {
@@ -458,17 +603,17 @@ class StockSearchDelegate extends SearchDelegate<String?> {
           return const Center(child: CircularProgressIndicator());
         }
         final list = snap.data!;
-        if (list.isEmpty) return const Center(child: Text('Sin resultados'));
+        if (list.isEmpty) {
+          return Center(child: Text('Sin resultados', style: t.bodyMedium));
+        }
         return ListView(
           children: [
             for (final r in list)
               ListTile(
-                title: Text(r.symbol),
-                subtitle: Text(r.name),
-                trailing: Text(
-                  r.type,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                leading: SymbolBadge(r.symbol),
+                title: Text(r.symbol, style: t.titleSmall),
+                subtitle: Text(r.name, style: t.bodySmall),
+                trailing: Text(r.type, style: t.labelSmall),
                 onTap: () => openStock(context, m, r.symbol, name: r.name),
               ),
           ],
@@ -489,29 +634,48 @@ class _KeyPromptState extends State<_KeyPrompt> {
   final _ctrl = TextEditingController();
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        const Icon(Icons.key, size: 40),
-        const SizedBox(height: 12),
-        const Text(
-          'Para ver acciones de EE. UU. en vivo necesitas una clave gratuita de '
-          'Finnhub. Créala en finnhub.io (botón "Get free API key") y pégala aquí. '
-          'Se guarda solo en este dispositivo.',
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _ctrl,
-          decoration: const InputDecoration(
-            labelText: 'Clave de Finnhub',
-            border: OutlineInputBorder(),
+        PCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: p.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(Icons.key_rounded, color: p.accent),
+              ),
+              const SizedBox(height: 16),
+              Text('Activa las acciones en vivo', style: t.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                'Crea una clave gratuita en finnhub.io ("Get free API key") y '
+                'pégala aquí. Se guarda solo en este dispositivo.',
+                style: t.bodyMedium?.copyWith(color: p.muted),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _ctrl,
+                decoration: const InputDecoration(hintText: 'Clave de Finnhub'),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => widget.m.setApiKey(_ctrl.text),
+                  child: const Text('Guardar'),
+                ),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: () => widget.m.setApiKey(_ctrl.text),
-          child: const Text('Guardar'),
         ),
       ],
     );
@@ -523,6 +687,8 @@ class _Forex extends StatelessWidget {
   const _Forex(this.m);
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
     if (m.fxRates.isEmpty) {
       return Center(
         child: m.errors['FX'] != null
@@ -530,43 +696,36 @@ class _Forex extends StatelessWidget {
             : const CircularProgressIndicator(),
       );
     }
-    final cop = const FxPair('COP', 'Peso colombiano');
+    const cop = FxPair('COP', 'Peso colombiano');
+    final pairs = [cop, ...fxPairs];
     return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        for (final p in [cop, ...fxPairs])
-          Builder(
-            builder: (context) {
-              final price = p.priceFrom(m.fxRates);
-              final ch = m.fxChangePct(p);
-              final dec = price == null ? 2 : (price >= 100 ? 2 : 4);
-              return ListTile(
-                title: Text(p.label),
-                subtitle: Text(p.name),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      price == null ? '—' : fmtNum(price, dec: dec),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      fmtChange(ch),
-                      style: TextStyle(color: changeColor(context, ch)),
-                    ),
-                  ],
+        PCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < pairs.length; i++) ...[
+                if (i > 0) Divider(indent: 68, color: p.border),
+                _QuoteRow(
+                  badge: SymbolBadge(pairs[i].code),
+                  title: pairs[i].label,
+                  subtitle: pairs[i].name,
+                  price: pairs[i].priceFrom(m.fxRates) == null
+                      ? null
+                      : fmtPrice(pairs[i].priceFrom(m.fxRates)!),
+                  change: m.fxChangePct(pairs[i]),
                 ),
-              );
-            },
+              ],
+            ],
           ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            'Tasas de referencia de Coinbase, actualizadas cada 10 segundos. '
-            'La variación es desde que abriste la app.',
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Tasas de referencia de Coinbase, cada 10 segundos. La variación es '
+          'desde que abriste la app.',
+          style: t.bodySmall?.copyWith(color: p.faint),
+          textAlign: TextAlign.center,
         ),
       ],
     );

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/countries.dart';
@@ -26,6 +26,7 @@ class AppState extends ChangeNotifier {
   Set<String> alertCountries = {for (final c in countries) c.code};
   bool alertRates = true;
   bool alertInflation = true;
+  ThemeMode? themeMode; // null = oscuro por defecto
   Map<String, String> _seen = {}; // clave -> último periodo visto
   List<NewsItem> unseen = [];
 
@@ -37,6 +38,8 @@ class AppState extends ChangeNotifier {
             .toSet();
     alertRates = prefs.getBool('alertRates') ?? true;
     alertInflation = prefs.getBool('alertInflation') ?? true;
+    final tm = prefs.getString('themeMode');
+    themeMode = ThemeMode.values.where((m) => m.name == tm).firstOrNull;
     final seen = prefs.getStringList('seen') ?? [];
     _seen = {
       for (final s in seen)
@@ -57,10 +60,15 @@ class AppState extends ChangeNotifier {
     if (loading) return;
     loading = true;
     notifyListeners();
-    final (next, errs) = await repo.refreshAll(data);
-    data = next;
-    errors = errs;
-    loading = false;
+    try {
+      final (next, errs) = await repo.refreshAll(data);
+      data = next;
+      errors = errs;
+    } catch (e) {
+      errors = ['$e'];
+    } finally {
+      loading = false;
+    }
     _computeUnseen();
     notifyListeners();
   }
@@ -194,6 +202,12 @@ class AppState extends ChangeNotifier {
     await prefs.setStringList('seen', [
       for (final e in _seen.entries) '${e.key}=${e.value}',
     ]);
+  }
+
+  Future<void> setThemeMode(ThemeMode m) async {
+    themeMode = m;
+    (await SharedPreferences.getInstance()).setString('themeMode', m.name);
+    notifyListeners();
   }
 
   Future<void> setFavorite(String code) async {

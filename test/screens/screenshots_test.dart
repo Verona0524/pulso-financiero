@@ -1,0 +1,256 @@
+// Genera capturas de las pantallas con datos de ejemplo.
+// Ejecutar: flutter test test/screens --update-goldens
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show FontLoader;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:pulso_financiero/app_state.dart';
+import 'package:pulso_financiero/data/bis_api.dart';
+import 'package:pulso_financiero/data/market_api.dart';
+import 'package:pulso_financiero/data/repository.dart';
+import 'package:pulso_financiero/main.dart';
+import 'package:pulso_financiero/market_state.dart';
+
+Future<void> loadFonts() async {
+  Future<void> load(String family, List<String> files) async {
+    final l = FontLoader(family);
+    for (final f in files) {
+      l.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
+    }
+    await l.load();
+  }
+
+  await load('Inter', [
+    'assets/fonts/Inter-Regular.ttf',
+    'assets/fonts/Inter-Medium.ttf',
+    'assets/fonts/Inter-SemiBold.ttf',
+    'assets/fonts/Inter-Bold.ttf',
+  ]);
+  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
+  await load('MaterialIcons', [
+    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  ]);
+}
+
+String xml(List<String> periods, List<double> values) {
+  final b = StringBuffer('<message:StructureSpecificData><DataSet><Series>');
+  for (var i = 0; i < periods.length; i++) {
+    b.write('<Obs TIME_PERIOD="${periods[i]}" OBS_VALUE="${values[i]}"/>');
+  }
+  return '$b</Series></DataSet></message:StructureSpecificData>';
+}
+
+List<String> months(int n) {
+  final out = <String>[];
+  var d = DateTime(2026, 10);
+  for (var i = 0; i < n; i++) {
+    out.insert(0, '${d.year}-${d.month.toString().padLeft(2, '0')}');
+    d = DateTime(d.year, d.month - 1);
+  }
+  return out;
+}
+
+/// Datos de ejemplo plausibles por país (inflación y tasa).
+const sample = {
+  'CO': (6.3, 9.25, 13.0),
+  'US': (2.9, 3.75, 5.5),
+  'XM': (2.1, 2.0, 4.0),
+  'MX': (3.8, 7.0, 11.25),
+  'BR': (4.6, 14.25, 10.5),
+  'CL': (3.9, 4.75, 11.25),
+  'PE': (2.0, 4.25, 7.75),
+};
+
+http.Client fakeBis() => MockClient((req) async {
+  final path = req.url.path;
+  final cc = RegExp(r'/[DM]\.([A-Z]{2})').firstMatch(path)![1]!;
+  final (infl, rate, rateStart) = sample[cc]!;
+  final ms = months(36);
+  if (path.contains('WS_CBPOL/D.')) {
+    return http.Response(xml(['2026-12-05'], [rate]), 200);
+  }
+  if (path.contains('WS_CBPOL/M.')) {
+    final ms2 = [...ms, '2026-11'];
+    return http.Response(
+      xml(ms2, [
+        for (var i = 0; i < ms2.length; i++)
+          ((rateStart + (rate - rateStart) * i / (ms2.length - 1)) * 4)
+                  .roundToDouble() /
+              4,
+      ]),
+      200,
+    );
+  }
+  if (path.contains('.771')) {
+    return http.Response(
+      xml(ms, [
+        for (var i = 0; i < ms.length; i++)
+          infl + 4 * (1 - i / ms.length) + 0.4 * ((i % 5) - 2) / 2,
+      ]),
+      200,
+    );
+  }
+  final ms2 = months(37);
+  var idx = 100.0;
+  return http.Response(
+    xml(ms2, [
+      for (var i = 0; i < ms2.length; i++)
+        idx = idx * (1 + (0.2 + 0.25 * ((i * 7) % 5) / 4) / 100),
+    ]),
+    200,
+  );
+});
+
+int _tick = 0;
+http.Client fakeMarkets() => MockClient((req) async {
+  final u = req.url.toString();
+  final w = [0, 3, 1, 4, 2, 5, 3, 6, 4, 7, 5, 8][_tick % 12];
+  if (u.contains('BTC-USD/spot')) {
+    return http.Response(
+      '{"data":{"amount":"${(94210.5 + w * 38.2).toStringAsFixed(2)}"}}',
+      200,
+    );
+  }
+  if (u.contains('exchange-rates')) {
+    return http.Response(
+      '{"data":{"currency":"USD","rates":{"COP":"${(3498.03 + w * 1.7).toStringAsFixed(2)}","EUR":"0.9132","GBP":"0.7841","JPY":"151.37","CHF":"0.8823","CAD":"1.3794","AUD":"1.5312","CNY":"7.1288","MXN":"17.4521","BRL":"5.4103","CLP":"938.2","PEN":"3.7312","ARS":"1094.5"}}}',
+      200,
+    );
+  }
+  if (u.contains('datos.gov.co')) {
+    return http.Response(
+      '[{"valor":"3492.17","vigenciadesde":"2026-12-10T00:00:00.000"}]',
+      200,
+    );
+  }
+  if (u.contains('/quote')) {
+    final s = req.url.queryParameters['symbol']!;
+    final base =
+        {
+          'AAPL': (248.3, 1.12),
+          'MSFT': (512.4, -0.42),
+          'NVDA': (186.9, 2.35),
+          'AMZN': (231.7, 0.58),
+          'TSLA': (402.1, -1.87),
+          'EC': (11.42, 0.71),
+        }[s] ??
+        (100.0, 0.0);
+    return http.Response(
+      '{"c":${base.$1 + w * 0.08},"dp":${base.$2},"pc":${base.$1 / (1 + base.$2 / 100)},"t":0}',
+      200,
+    );
+  }
+  return http.Response('', 404);
+});
+
+Future<(AppState, MarketState)> setup(
+  WidgetTester tester, {
+  bool key = true,
+}) async {
+  SharedPreferences.setMockInitialValues({if (key) 'finnhubKey': 'demo'});
+  final state = AppState(DataRepository(BisApi(fakeBis())));
+  final market = MarketState(api: MarketApi(fakeMarkets()));
+  await tester.runAsync(() async {
+    await loadFonts();
+    await state.init();
+    await market.init();
+    for (var i = 0; i < 12; i++) {
+      _tick = i;
+      await market.tick();
+    }
+  });
+  return (state, market);
+}
+
+Future<void> shot(
+  WidgetTester tester,
+  String name,
+  Size size, {
+  int tab = 0,
+  ThemeMode mode = ThemeMode.dark,
+  Future<void> Function()? then,
+}) async {
+  final (state, market) = await setup(tester);
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    PulsoApp(state: state, market: market, themeMode: mode),
+  );
+  market.stop();
+  await tester.pump(const Duration(milliseconds: 300));
+  if (tab > 0) {
+    final labels = ['Inicio', 'Mercados', 'Países', 'Calendario', 'Alertas'];
+    await tester.tap(find.text(labels[tab]).last);
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  if (then != null) await then();
+  await tester.pump(const Duration(milliseconds: 600));
+  await expectLater(
+    find.byType(PulsoApp),
+    matchesGoldenFile('shots/$name.png'),
+  );
+  await tester.pumpWidget(const SizedBox());
+}
+
+void main() {
+  const phone = Size(390, 844);
+  const mac = Size(1280, 820);
+  testWidgets('inicio', (t) => shot(t, '01_inicio', phone));
+  testWidgets('mercados', (t) => shot(t, '02_mercados', phone, tab: 1));
+  testWidgets(
+    'acciones',
+    (t) => shot(
+      t,
+      '03_acciones',
+      phone,
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'forex',
+    (t) => shot(
+      t,
+      '04_forex',
+      phone,
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Forex'));
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets('paises', (t) => shot(t, '05_paises', phone, tab: 2));
+  testWidgets(
+    'detalle',
+    (t) => shot(
+      t,
+      '06_detalle_pais',
+      phone,
+      tab: 2,
+      then: () async {
+        await t.tap(find.text('Banco de la República').first);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets('calendario', (t) => shot(t, '07_calendario', phone, tab: 3));
+  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 4));
+  testWidgets(
+    'inicio claro',
+    (t) => shot(t, '09_inicio_claro', phone, mode: ThemeMode.light),
+  );
+  testWidgets('mac', (t) => shot(t, '10_mac_inicio', mac));
+}

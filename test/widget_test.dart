@@ -121,8 +121,7 @@ void main() {
     await tester.pumpWidget(PulsoApp(state: state, market: market));
     await tester.runAsync(() => market.tick());
     await tester.pump();
-    expect(find.text('Pulso Financiero'), findsOneWidget);
-    expect(find.textContaining('Colombia'), findsWidgets);
+        expect(find.textContaining('Colombia'), findsWidgets);
     expect(find.text('5,00%'), findsWidgets);
     expect(find.text('9,25%'), findsWidgets);
     expect(find.textContaining('3.900,25'), findsOneWidget);
@@ -135,10 +134,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('EUR/USD'), findsOneWidget);
-    await tester.tap(find.text('Acciones EE. UU.'));
+    await tester.tap(find.text('Acciones'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Clave de Finnhub'), findsOneWidget);
+    expect(find.text('Activa las acciones en vivo'), findsOneWidget);
     market.stop();
     await tester.pumpWidget(const SizedBox());
   });

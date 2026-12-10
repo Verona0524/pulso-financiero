@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/countries.dart';
+import '../ui/format.dart';
+import '../ui/kit.dart';
+import '../ui/theme.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
@@ -9,64 +12,120 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final updated = state.data.values.isEmpty
-        ? null
-        : state.data.values
-              .map((s) => s.fetchedAt)
-              .reduce((a, b) => a.isAfter(b) ? a : b);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
-      body: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('País favorito', style: t.titleMedium),
-          ),
-          RadioGroup<String>(
-            groupValue: state.favorite,
-            onChanged: (v) {
-              if (v != null) state.setFavorite(v);
-            },
-            child: Column(
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final t = Theme.of(context).textTheme;
+        final p = context.pal;
+        final updated = state.data.values.isEmpty
+            ? null
+            : state.data.values
+                  .map((s) => s.fetchedAt)
+                  .reduce((a, b) => a.isAfter(b) ? a : b);
+        final mode = state.themeMode ?? ThemeMode.dark;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Ajustes')),
+          body: ContentWidth(
+            max: 720,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 32),
               children: [
-                for (final c in countries)
-                  RadioListTile<String>(
-                    value: c.code,
-                    title: Text('${c.flag}  ${c.name}'),
+                const SectionHeader('Apariencia'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Segmented(
+                    labels: const ['Oscuro', 'Claro', 'Sistema'],
+                    index: [
+                      ThemeMode.dark,
+                      ThemeMode.light,
+                      ThemeMode.system,
+                    ].indexOf(mode),
+                    onChanged: (i) => state.setThemeMode(
+                      [ThemeMode.dark, ThemeMode.light, ThemeMode.system][i],
+                    ),
                   ),
+                ),
+                const SectionHeader('País favorito'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: PCard(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < countries.length; i++) ...[
+                          if (i > 0) Divider(indent: 64, color: p.border),
+                          InkWell(
+                            onTap: () => state.setFavorite(countries[i].code),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  CountryBadge(countries[i].code, size: 32),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Text(
+                                      countries[i].name,
+                                      style: t.titleSmall,
+                                    ),
+                                  ),
+                                  if (state.favorite == countries[i].code)
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      color: p.accent,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SectionHeader('Datos'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: PCard(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: Icon(Icons.sync_rounded, color: p.accent),
+                          title: Text('Actualizar ahora', style: t.titleSmall),
+                          subtitle: Text(
+                            updated == null
+                                ? 'Sin datos todavía'
+                                : 'Última actualización: ${monthShort(updated)} ${updated.day}, ${hhmmss(updated).substring(0, 5)}',
+                            style: t.bodySmall,
+                          ),
+                          onTap: state.loading ? null : state.refresh,
+                        ),
+                        Divider(indent: 56, color: p.border),
+                        ListTile(
+                          leading: Icon(
+                            Icons.info_outline_rounded,
+                            color: p.muted,
+                          ),
+                          title: Text('Fuentes', style: t.titleSmall),
+                          subtitle: Text(
+                            'BIS (inflación y tasas), Coinbase (Bitcoin y divisas), '
+                            'Finnhub (acciones) y datos.gov.co (TRM). Información '
+                            'solo informativa; no es asesoría financiera.',
+                            style: t.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.sync),
-            title: const Text('Actualizar datos ahora'),
-            subtitle: Text(
-              updated == null
-                  ? 'Sin datos todavía'
-                  : 'Última actualización: ${shortDate(updated)} '
-                        '${updated.hour.toString().padLeft(2, '0')}:'
-                        '${updated.minute.toString().padLeft(2, '0')}',
-            ),
-            onTap: state.loading ? null : state.refresh,
-          ),
-          const ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('Acerca de los datos'),
-            subtitle: Text(
-              'Tasas de política monetaria e inflación del Banco de Pagos '
-              'Internacionales (BIS). La información es solo informativa y no '
-              'constituye asesoría financiera.',
-            ),
-          ),
-          const ListTile(
-            leading: Icon(Icons.language),
-            title: Text('Idioma'),
-            subtitle: Text('Español'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
