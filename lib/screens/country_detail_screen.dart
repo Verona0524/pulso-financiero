@@ -237,16 +237,26 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
   Widget _periodCard(BuildContext context, CountrySnapshot s) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
-    final years = yearsIn([s.inflationYoY, s.inflationMoM]);
+    // Solo años y meses con datos reales (nada futuro ni vacío).
+    final now = DateTime.now();
+    List<int> monthsOf(int yy) => [
+      for (var i = 1; i <= 12; i++)
+        if (!DateTime(yy, i).isAfter(DateTime(now.year, now.month)) &&
+            (valueAt(s.inflationYoY, yy, i) != null ||
+                valueAt(s.inflationMoM, yy, i) != null))
+          i,
+    ];
+    final years = [
+      for (final yy in yearsIn([s.inflationYoY, s.inflationMoM]))
+        if (yy <= now.year && monthsOf(yy).isNotEmpty) yy,
+    ];
     if (years.isEmpty) return const SizedBox.shrink();
     final y = years.contains(year) ? year! : years.first;
-    final lastM = lastMonthWithData(
-      s.inflationMoM.isNotEmpty ? s.inflationMoM : s.inflationYoY,
-      y,
-    );
-    final lastYoyM = lastMonthWithData(s.inflationYoY, y);
-    final maxM = lastM > lastYoyM ? lastM : lastYoyM;
-    final m = month == null || month! > maxM ? maxM : month!;
+    final avail = monthsOf(y);
+    final maxM = avail.last;
+    final m = month == 0
+        ? 0
+        : (month != null && avail.contains(month) ? month! : maxM);
 
     Widget chip(String label, bool sel, VoidCallback? onTap) => Padding(
       padding: const EdgeInsets.only(right: 6, bottom: 6),
@@ -303,17 +313,17 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
           Wrap(
             children: [
               chip('Año completo', m == 0, () => setState(() => month = 0)),
-              for (var i = 1; i <= 12; i++)
+              for (final i in avail)
                 chip(
                   _monthAbbr[i - 1],
                   m == i,
-                  i <= maxM ? () => setState(() => month = i) : null,
+                  () => setState(() => month = i),
                 ),
             ],
           ),
           const SizedBox(height: 12),
           if (m == 0)
-            _YearView(snapshot: s, year: y, lastMonth: maxM)
+            _YearView(snapshot: s, year: y, lastMonth: maxM, months: avail)
           else
             _MonthView(snapshot: s, year: y, month: m),
         ],
@@ -464,10 +474,12 @@ class _YearView extends StatelessWidget {
   final CountrySnapshot snapshot;
   final int year;
   final int lastMonth;
+  final List<int> months; // Meses con datos
   const _YearView({
     required this.snapshot,
     required this.year,
     required this.lastMonth,
+    required this.months,
   });
 
   @override
@@ -531,7 +543,7 @@ class _YearView extends StatelessWidget {
           child: Column(
             children: [
               _Row('Mes', 'Mensual', 'Anual', header: true),
-              for (var m = 1; m <= lastMonth; m++)
+              for (final m in months)
                 _Row(
                   _monthAbbr[m - 1],
                   _pct(valueAt(s.inflationMoM, year, m)?.value),
