@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pulso_financiero/app_state.dart';
 import 'package:pulso_financiero/data/bis_api.dart';
+import 'package:pulso_financiero/data/official_api.dart';
 import 'package:pulso_financiero/data/market_api.dart';
 import 'package:pulso_financiero/data/repository.dart';
 import 'package:pulso_financiero/main.dart';
@@ -72,9 +73,32 @@ http.Client fakeBis() => MockClient((req) async {
   final path = req.url.path;
   final cc = RegExp(r'/[DM]\.([A-Z]{2})').firstMatch(path)![1]!;
   final (infl, rate, rateStart) = sample[cc]!;
-  final ms = months(36);
+  final ms = months(120);
   if (path.contains('WS_CBPOL/D.')) {
-    return http.Response(xml(['2026-12-05'], [rate]), 200);
+    // Algunas decisiones a lo largo de 2025-2026.
+    final steps = [
+      rateStart,
+      rateStart - 0.5,
+      rateStart - 1.0,
+      rate + 0.25,
+      rate,
+    ];
+    final days = [
+      '2025-01-02',
+      '2025-03-31',
+      '2025-10-31',
+      '2026-04-30',
+      '2026-10-30',
+    ];
+    final ds = <String>[];
+    final vs = <double>[];
+    for (var i = 0; i < days.length; i++) {
+      ds.add(days[i]);
+      vs.add(steps[i]);
+    }
+    ds.add('2026-12-05');
+    vs.add(rate);
+    return http.Response(xml(ds, vs), 200);
   }
   if (path.contains('WS_CBPOL/M.')) {
     final ms2 = [...ms, '2026-11'];
@@ -97,7 +121,7 @@ http.Client fakeBis() => MockClient((req) async {
       200,
     );
   }
-  final ms2 = months(37);
+  final ms2 = months(121);
   var idx = 100.0;
   return http.Response(
     xml(ms2, [
@@ -155,7 +179,12 @@ Future<(AppState, MarketState)> setup(
   bool key = true,
 }) async {
   SharedPreferences.setMockInitialValues({if (key) 'finnhubKey': 'demo'});
-  final state = AppState(DataRepository(BisApi(fakeBis())));
+  final state = AppState(
+    DataRepository(
+      BisApi(fakeBis()),
+      OfficialApi(MockClient((_) async => http.Response('', 503))),
+    ),
+  );
   final market = MarketState(api: MarketApi(fakeMarkets()));
   await tester.runAsync(() async {
     await loadFonts();
@@ -243,6 +272,43 @@ void main() {
         await t.tap(find.text('Banco de la República').first);
         await t.pump(const Duration(milliseconds: 500));
         await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  // Detalle completo (pantalla alta) con el resumen del año.
+  testWidgets(
+    'detalle año',
+    (t) => shot(
+      t,
+      '11_detalle_anio',
+      const Size(390, 2300),
+      tab: 2,
+      then: () async {
+        await t.tap(find.text('Colombia').last);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text('Año completo'));
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'detalle mes',
+    (t) => shot(
+      t,
+      '12_detalle_mes_y_rango',
+      const Size(390, 1500),
+      tab: 2,
+      then: () async {
+        await t.tap(find.text('Colombia').last);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text('10A'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('Mensual'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('Oct'));
+        await t.pump(const Duration(milliseconds: 300));
       },
     ),
   );

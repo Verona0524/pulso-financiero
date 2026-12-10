@@ -18,6 +18,7 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   String? filter; // null = todos
+  EventType? kind; // null = inflación y tasas
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +30,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         officialEvents
             .where((e) => !e.date.isBefore(today))
             .where((e) => filter == null || e.countryCode == filter)
+            .where((e) => kind == null || e.type == kind)
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
     final groups = <String, List<EconomicEvent>>{};
@@ -77,8 +79,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     Text('Calendario', style: t.headlineLarge),
                     const SizedBox(height: 4),
                     Text(
-                      'Decisiones de tasas de los bancos centrales',
+                      'Cuándo sale el dato de inflación y cuándo deciden '
+                      'la tasa los bancos centrales',
                       style: t.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Segmented(
+                      labels: const ['Todo', 'Inflación', 'Tasas'],
+                      index: kind == null
+                          ? 0
+                          : (kind == EventType.inflationRelease ? 1 : 2),
+                      onChanged: (i) => setState(
+                        () => kind = [
+                          null,
+                          EventType.inflationRelease,
+                          EventType.rateDecision,
+                        ][i],
+                      ),
                     ),
                   ],
                 ),
@@ -164,8 +181,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
                 child: Text(
-                  'Fechas oficiales de la Fed, el BCE y el Banco de la República. '
-                  'México, Brasil, Chile y Perú se agregarán próximamente.',
+                  'Fechas oficiales publicadas por cada banco central y cada '
+                  'instituto de estadística (DANE, BLS, Eurostat, INEGI, IBGE, '
+                  'INE, INEI). "Fecha probable" = la entidad aún no la confirma '
+                  'y se calculó con su calendario habitual.',
                   style: t.bodySmall?.copyWith(color: p.faint),
                   textAlign: TextAlign.center,
                 ),
@@ -197,15 +216,35 @@ class _EventTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.title, style: t.titleSmall),
+                Row(
+                  children: [
+                    Icon(
+                      e.type == EventType.inflationRelease
+                          ? Icons.receipt_long_rounded
+                          : Icons.gavel_rounded,
+                      size: 15,
+                      color: e.type == EventType.inflationRelease
+                          ? p.accent
+                          : p.info,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(e.title, style: t.titleSmall)),
+                  ],
+                ),
                 const SizedBox(height: 3),
                 Row(
                   children: [
                     CountryBadge(c.code, size: 18),
                     const SizedBox(width: 6),
-                    Text(
-                      '${c.name} · ${cap(weekdayShort(e.date))}',
-                      style: t.bodySmall,
+                    Flexible(
+                      child: Text(
+                        '${c.name} · ${cap(weekdayShort(e.date))}'
+                        '${e.time.isEmpty ? '' : ' · ${e.time}'}'
+                        '${e.estimated ? ' · fecha probable' : ''}',
+                        style: t.bodySmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),

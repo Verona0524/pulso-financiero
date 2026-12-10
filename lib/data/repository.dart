@@ -5,14 +5,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models.dart';
 import 'bis_api.dart';
 import 'countries.dart';
+import 'latest_releases.dart';
+import 'official_api.dart';
+import 'periods.dart';
 
 /// Descarga los datos y los guarda en caché para usarlos sin conexión.
 class DataRepository {
   final BisApi api;
-  static const _cacheKey = 'snapshots_v1';
+  final OfficialApi official;
+  static const _cacheKey = 'snapshots_v2';
   static const maxAge = Duration(hours: 6);
 
-  DataRepository([BisApi? api]) : api = api ?? BisApi();
+  DataRepository([BisApi? api, OfficialApi? official])
+    : api = api ?? BisApi(),
+      official = official ?? OfficialApi();
 
   Future<Map<String, CountrySnapshot>> loadCached() async {
     final prefs = await SharedPreferences.getInstance();
@@ -48,18 +54,48 @@ class DataRepository {
   Future<CountrySnapshot> fetchCountry(Country c) async {
     final results = await Future.wait([
       api.policyRateMonthly(c.code),
-      api
-          .policyRateLatest(c.code)
-          .then((o) => o == null ? <Observation>[] : [o]),
+      api.policyRateDaily(c.code).catchError((_) => <Observation>[]),
       api.inflationYoY(c.code),
       api.cpiIndex(c.code),
     ]);
+    var yoy = results[2];
+    var mom = monthOverMonth(results[3]);
+    var source = 'BIS';
+
+    // 1) API oficial de la entidad (EE. UU., Brasil, Perú): dato del mismo día.
+    try {
+      final o = await official.fetch(c.code);
+      if (o != null) {
+        yoy = mergeMonthly(yoy, o.yoy);
+        mom = mergeMonthly(mom, o.mom);
+        if (o.yoy.isNotEmpty || o.mom.isNotEmpty) source = o.agency;
+      }
+    } catch (_) {
+      // Si la API oficial falla, se usa el BIS.
+    }
+
+    // 2) Últimos comunicados oficiales guardados en la app.
+    for (final r in latestReleases.where((r) => r.countryCode == c.code)) {
+      if (r.yoy != null) {
+        yoy = mergeMonthly(yoy, [Observation(r.month, r.yoy!)]);
+      }
+      if (r.mom != null) {
+        mom = mergeMonthly(mom, [Observation(r.month, r.mom!)]);
+      }
+      if (yoy.isNotEmpty && monthKey(yoy.last.date) == monthKey(r.month)) {
+        source = r.agency;
+      }
+    }
+
+    final daily = results[1];
     return CountrySnapshot(
       country: c,
       policyRate: results[0],
-      latestPolicyRate: results[1].isEmpty ? null : results[1].first,
-      inflationYoY: results[2],
-      inflationMoM: monthOverMonth(results[3]),
+      latestPolicyRate: daily.isEmpty ? null : daily.last,
+      inflationYoY: yoy,
+      inflationMoM: mom,
+      rateChanges: rateChangesFrom(daily),
+      inflationSource: source,
       fetchedAt: DateTime.now(),
     );
   }

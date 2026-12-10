@@ -39,7 +39,11 @@ class BisApi {
   }
 
   Future<List<Observation>> policyRateMonthly(String cc) =>
-      fetch('WS_CBPOL', 'M.$cc', lastN: 36);
+      fetch('WS_CBPOL', 'M.$cc', lastN: 132);
+
+  /// Serie diaria (unos 6 años) para saber en qué fecha cambió la tasa.
+  Future<List<Observation>> policyRateDaily(String cc) =>
+      fetch('WS_CBPOL', 'D.$cc', lastN: 2200);
 
   Future<Observation?> policyRateLatest(String cc) async {
     final l = await fetch('WS_CBPOL', 'D.$cc', lastN: 1);
@@ -47,10 +51,10 @@ class BisApi {
   }
 
   Future<List<Observation>> inflationYoY(String cc) =>
-      fetch('WS_LONG_CPI', 'M.$cc.771', lastN: 36);
+      fetch('WS_LONG_CPI', 'M.$cc.771', lastN: 132);
 
   Future<List<Observation>> cpiIndex(String cc) =>
-      fetch('WS_LONG_CPI', 'M.$cc.628', lastN: 37);
+      fetch('WS_LONG_CPI', 'M.$cc.628', lastN: 133);
 }
 
 class BisException implements Exception {

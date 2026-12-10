@@ -6,8 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pulso_financiero/app_state.dart';
 import 'package:pulso_financiero/data/bis_api.dart';
+import 'package:pulso_financiero/data/countries.dart';
 import 'package:pulso_financiero/data/repository.dart';
 import 'package:pulso_financiero/data/market_api.dart';
+import 'package:pulso_financiero/data/official_api.dart';
+import 'package:pulso_financiero/data/periods.dart';
+import 'package:pulso_financiero/models.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
 
@@ -19,6 +23,8 @@ String csv(List<String> periods, List<double> values) {
   }
   return b.toString();
 }
+
+http.Client offline() => MockClient((_) async => http.Response('', 503));
 
 http.Client fakeBis() => MockClient((req) async {
   final p = req.url.path;
@@ -120,7 +126,9 @@ void main() {
 
   testWidgets('la app muestra datos de Colombia', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final state = AppState(DataRepository(BisApi(fakeBis())));
+    final state = AppState(
+      DataRepository(BisApi(fakeBis()), OfficialApi(offline())),
+    );
     final market = MarketState(api: MarketApi(fakeMarkets()));
     await tester.runAsync(() async {
       await state.init();
@@ -130,7 +138,8 @@ void main() {
     await tester.runAsync(() => market.tick());
     await tester.pump();
     expect(find.textContaining('Colombia'), findsWidgets);
-    expect(find.text('5,00%'), findsWidgets);
+    // Noviembre llega del comunicado del DANE (6,62%), no del BIS.
+    expect(find.text('6,62%'), findsWidgets);
     expect(find.text('9,25%'), findsWidgets);
     expect(find.textContaining('3.900,25'), findsOneWidget);
     await tester.tap(find.text('Mercados').first);
@@ -148,5 +157,65 @@ void main() {
     expect(find.text('Activa las acciones en vivo'), findsOneWidget);
     market.stop();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('lee el CPI del BLS y calcula variaciones', () {
+    const body =
+        '{"Results":{"series":[{"data":['
+        '{"year":"2026","period":"M11","value":"336.040"},'
+        '{"year":"2026","period":"M10","value":"337.511"},'
+        '{"year":"2025","period":"M11","value":"324.122"},'
+        '{"year":"2025","period":"M10","value":"-"}]}]}}';
+    final s = parseBls(body);
+    expect(s.mom.single.date, DateTime(2026, 11));
+    expect(s.mom.single.value, closeTo(-0.44, 0.01));
+    expect(s.yoy.single.value, closeTo(3.68, 0.01));
+  });
+
+  test('lee el IPCA del Banco Central do Brasil', () {
+    final l = parseBcb('[{"data":"01/08/2026","valor":"-0.32"}]');
+    expect(l.single.date, DateTime(2026, 8));
+    expect(l.single.value, -0.32);
+  });
+
+  test('lee la inflación de Lima del BCRP', () {
+    final l = parseBcrp(
+      '{"periods":[{"name":"Oct.2026","values":["0.57"]},'
+      '{"name":"Nov.2026","values":["1.08"]},'
+      '{"name":"Dic.2026","values":["n.d."]}]}',
+    );
+    expect(l.length, 2);
+    expect(l.last.date, DateTime(2026, 11));
+    expect(l.last.value, 1.08);
+  });
+
+  test('acumulado del año y cambios de tasa', () {
+    final mom = [
+      for (var m = 1; m <= 3; m++) Observation(DateTime(2026, m), 1.0),
+    ];
+    expect(yearToDate(mom, 2026, 3), closeTo(3.0301, 1e-4));
+    expect(yearToDate(mom, 2026, 4), isNull);
+    final daily = [
+      Observation(DateTime(2026, 1, 1), 9.5),
+      Observation(DateTime(2026, 1, 2), 9.5),
+      Observation(DateTime(2026, 3, 28), 9.25),
+      Observation(DateTime(2026, 3, 29), double.nan),
+      Observation(DateTime(2026, 10, 31), 9.75),
+    ];
+    final ch = rateChangesFrom(daily);
+    expect(ch.length, 3);
+    final moves = movesIn(ch, 2026);
+    expect(moves.map((m) => m.delta), [-0.25, 0.5]);
+    expect(rateAtMonthEnd(const [], ch, 2026, 9), 9.25);
+    expect(rateAtMonthEnd(const [], ch, 2026, 10), 9.75);
+  });
+
+  test('el último comunicado oficial se suma a los datos del BIS', () async {
+    final repo = DataRepository(BisApi(fakeBis()), OfficialApi(offline()));
+    final s = await repo.fetchCountry(countryByCode('CO'));
+    expect(s.lastYoY!.date, DateTime(2026, 11));
+    expect(s.lastYoY!.value, 6.62);
+    expect(s.lastMoM!.value, 0.37);
+    expect(s.inflationSource, 'DANE');
   });
 }
