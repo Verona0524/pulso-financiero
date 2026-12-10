@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_state.dart';
 import 'market_state.dart';
 import 'screens/alerts_screen.dart';
+import 'screens/calculators_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/countries_screen.dart';
 import 'screens/home_screen.dart';
@@ -89,6 +90,7 @@ class _ShellState extends State<Shell> {
           MarketsScreen(market: widget.market),
           CountriesScreen(state: s),
           CalendarScreen(state: s),
+          CalculatorsScreen(state: s, market: widget.market),
           AlertsScreen(state: s),
         ];
         final badge = s.unseen.length;
@@ -101,13 +103,14 @@ class _ShellState extends State<Shell> {
           ('Mercados', Icons.show_chart_rounded, Icons.show_chart_rounded),
           ('Países', Icons.public_outlined, Icons.public_rounded),
           ('Calendario', Icons.event_outlined, Icons.event_rounded),
+          ('Calcular', Icons.calculate_outlined, Icons.calculate_rounded),
           (
             'Alertas',
             Icons.notifications_none_rounded,
             Icons.notifications_rounded,
           ),
         ];
-        Widget icon(int i, IconData d) => i == 4 && badge > 0
+        Widget icon(int i, IconData d) => i == 5 && badge > 0
             ? Badge(
                 backgroundColor: p.down,
                 label: Text('$badge'),

@@ -216,7 +216,14 @@ Future<void> shot(
   market.stop();
   await tester.pump(const Duration(milliseconds: 300));
   if (tab > 0) {
-    final labels = ['Inicio', 'Mercados', 'Países', 'Calendario', 'Alertas'];
+    final labels = [
+      'Inicio',
+      'Mercados',
+      'Países',
+      'Calendario',
+      'Calcular',
+      'Alertas',
+    ];
     await tester.tap(find.text(labels[tab]).last);
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -313,7 +320,31 @@ void main() {
     ),
   );
   testWidgets('calendario', (t) => shot(t, '07_calendario', phone, tab: 3));
-  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 4));
+  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 5));
+  testWidgets('calculadoras', (t) => shot(t, '13_calculadoras', phone, tab: 4));
+  for (final (i, name, title) in [
+    (14, 'cdt', 'CDT e interés compuesto'),
+    (15, 'credito', 'Crédito y cuota'),
+    (16, 'divisas', 'Conversor de divisas'),
+    (17, 'inflacion', 'Inflación y poder adquisitivo'),
+    (18, 'tasas', 'Conversor de tasas'),
+    (19, 'meta', 'Meta de ahorro'),
+  ]) {
+    testWidgets(
+      'calc $name',
+      (t) => shot(
+        t,
+        '${i}_calc_$name',
+        const Size(390, 1100),
+        tab: 4,
+        then: () async {
+          await t.tap(find.text(title));
+          await t.pump(const Duration(milliseconds: 400));
+          await t.pump(const Duration(milliseconds: 400));
+        },
+      ),
+    );
+  }
   testWidgets(
     'inicio claro',
     (t) => shot(t, '09_inicio_claro', phone, mode: ThemeMode.light),

@@ -12,6 +12,7 @@ import 'package:pulso_financiero/data/market_api.dart';
 import 'package:pulso_financiero/data/official_api.dart';
 import 'package:pulso_financiero/data/periods.dart';
 import 'package:pulso_financiero/models.dart';
+import 'package:pulso_financiero/screens/calculators_screen.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
 
@@ -217,5 +218,19 @@ void main() {
     expect(s.lastYoY!.value, 6.62);
     expect(s.lastMoM!.value, 0.37);
     expect(s.inflationSource, 'DANE');
+  });
+
+  test('fórmulas de las calculadoras', () {
+    // 12% E.A. equivale a ~0,9489% mensual.
+    expect(monthlyFromEa(12) * 100, closeTo(0.9489, 1e-4));
+    // Crédito de 10 millones al 0% en 10 meses: 1 millón por mes.
+    expect(loanPayment(10000000, 0, 10), closeTo(1000000, 1e-6));
+    // 1 millón al 10% E.A. por 12 meses = 1,1 millones.
+    expect(futureValue(1000000, 0, 10, 12), closeTo(1100000, 1e-3));
+    // La meta calculada se cumple con el aporte que da la fórmula.
+    final pm = monthlyForGoal(20000000, 2000000, 9, 24);
+    expect(futureValue(2000000, pm, 9, 24), closeTo(20000000, 1e-3));
+    expect(parseMoney('1.234.567,5'), 1234567.5);
+    expect(parseRate('9,5'), 9.5);
   });
 }
