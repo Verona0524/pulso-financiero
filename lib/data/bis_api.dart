@@ -74,7 +74,7 @@ List<Observation> parseSdmxXml(String body) {
     final a = {for (final x in attr.allMatches(m[1]!)) x[1]!: x[2]!};
     final d = parsePeriod(a['TIME_PERIOD'] ?? '');
     final v = double.tryParse(a['OBS_VALUE'] ?? '');
-    if (d != null && v != null && !v.isNaN) out.add(Observation(d, v));
+    if (d != null && v != null && v.isFinite) out.add(Observation(d, v));
   }
   out.sort((a, b) => a.date.compareTo(b.date));
   return out;
@@ -100,7 +100,7 @@ List<Observation> parseSdmxCsv(String body) {
     if (cols.length <= ti || cols.length <= vi) continue;
     final v = double.tryParse(cols[vi]);
     final d = parsePeriod(cols[ti]);
-    if (v != null && d != null) out.add(Observation(d, v));
+    if (v != null && d != null && v.isFinite) out.add(Observation(d, v));
   }
   out.sort((a, b) => a.date.compareTo(b.date));
   return out;
@@ -149,7 +149,8 @@ List<Observation> monthOverMonth(List<Observation> index) {
   for (var i = 1; i < index.length; i++) {
     final prev = index[i - 1].value;
     if (prev == 0) continue;
-    out.add(Observation(index[i].date, (index[i].value / prev - 1) * 100));
+    final v = (index[i].value / prev - 1) * 100;
+    if (v.isFinite) out.add(Observation(index[i].date, v));
   }
   return out;
 }

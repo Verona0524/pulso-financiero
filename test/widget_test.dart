@@ -103,6 +103,14 @@ void main() {
     expect(obs.last.value, 5.1);
   });
 
+  test('ignora valores NaN del BIS', () {
+    const body =
+        '<DataSet><Obs TIME_PERIOD="2026-09" OBS_VALUE="NaN"/>'
+        '<Obs TIME_PERIOD="2026-10" OBS_VALUE="6.3"/></DataSet>';
+    final obs = parseSdmx(body);
+    expect(obs.single.value, 6.3);
+  });
+
   test('calcula inflación mensual desde el índice', () {
     final mom = monthOverMonth(
       parseSdmxCsv(csv(['2026-10', '2026-11'], [100, 101])),
@@ -121,7 +129,7 @@ void main() {
     await tester.pumpWidget(PulsoApp(state: state, market: market));
     await tester.runAsync(() => market.tick());
     await tester.pump();
-        expect(find.textContaining('Colombia'), findsWidgets);
+    expect(find.textContaining('Colombia'), findsWidgets);
     expect(find.text('5,00%'), findsWidgets);
     expect(find.text('9,25%'), findsWidgets);
     expect(find.textContaining('3.900,25'), findsOneWidget);

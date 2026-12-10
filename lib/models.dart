@@ -63,12 +63,19 @@ class CountrySnapshot {
 
   Map<String, dynamic> toJson() => {
     'country': country.code,
-    'policyRate': policyRate.map((e) => e.toJson()).toList(),
-    'latestPolicyRate': latestPolicyRate?.toJson(),
-    'inflationYoY': inflationYoY.map((e) => e.toJson()).toList(),
-    'inflationMoM': inflationMoM.map((e) => e.toJson()).toList(),
+    'policyRate': _finite(policyRate),
+    'latestPolicyRate': latestPolicyRate?.value.isFinite == true
+        ? latestPolicyRate!.toJson()
+        : null,
+    'inflationYoY': _finite(inflationYoY),
+    'inflationMoM': _finite(inflationMoM),
     'fetchedAt': fetchedAt.toIso8601String(),
   };
+
+  static List<Map<String, dynamic>> _finite(List<Observation> l) => [
+    for (final o in l)
+      if (o.value.isFinite) o.toJson(),
+  ];
 
   static CountrySnapshot fromJson(Map<String, dynamic> j, Country c) {
     List<Observation> list(String k) => (j[k] as List)

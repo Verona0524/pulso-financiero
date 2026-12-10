@@ -32,12 +32,17 @@ class DataRepository {
     }
   }
 
+  /// Guarda la caché. Si falla, los datos se siguen mostrando igual.
   Future<void> _save(Map<String, CountrySnapshot> data) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _cacheKey,
-      jsonEncode({for (final e in data.entries) e.key: e.value.toJson()}),
-    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cacheKey,
+        jsonEncode({for (final e in data.entries) e.key: e.value.toJson()}),
+      );
+    } catch (_) {
+      // Un valor raro no debe impedir ver los datos.
+    }
   }
 
   Future<CountrySnapshot> fetchCountry(Country c) async {
