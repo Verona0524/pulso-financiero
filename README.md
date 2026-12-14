@@ -13,6 +13,7 @@ Países de la v1: Colombia, Estados Unidos, zona euro, México, Brasil, Chile y 
   - Forex: EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, USD/CNY y pares de América Latina.
 - **Países:** ficha por país con inflación anual y mensual, tasa vigente, gráficos de 3 años y próxima reunión.
 - **Calendario:** fechas oficiales de decisiones de tasas (Fed, BCE y Banco de la República por ahora).
+- **Newsletter:** edición de la semana (el dólar en el mundo y 3 empresas con etiqueta de color), detalle de cada empresa con gráficas (52 semanas, ingresos y caja libre, 3 escenarios contra el precio), archivo con buscador y "la última vez estaba en…", suscripción por correo con autorización de datos (Ley 1581) y la advertencia legal fija. Modo editor para importar la edición aprobada por los agentes, verla en vista previa y publicarla. Formato: [`docs/newsletter-json.md`](docs/newsletter-json.md).
 - **Alertas:** novedades desde la última vez que abriste la app y qué países e indicadores seguir.
 - **Ajustes:** país favorito y actualización manual.
 
@@ -46,6 +47,7 @@ Países de la v1: Colombia, Estados Unidos, zona euro, México, Brasil, Chile y 
 4. Pruebas: `flutter test`
 
 ## Pendiente
+- Newsletter: definir dónde se aloja el feed público y qué servicio de correo maneja las suscripciones; revisar con un abogado (Superintendencia Financiera y Ley 1581) antes de lanzar la sección; que `newsletter.ts` genere el JSON.
 - Ver todas las acciones de EE. UU. a la vez en vivo requiere un plan de datos de pago (el gratuito permite ~8 en vivo).
 - Notificaciones push reales (requiere un backend con Firebase Cloud Messaging).
 - Calendario de Banxico, Copom (Brasil), BCCh y BCRP, y fechas de publicación del IPC.

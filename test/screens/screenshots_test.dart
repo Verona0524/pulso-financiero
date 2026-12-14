@@ -18,6 +18,9 @@ import 'package:pulso_financiero/data/market_api.dart';
 import 'package:pulso_financiero/data/repository.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
+import 'package:pulso_financiero/newsletter/newsletter_state.dart';
+
+import 'dart:convert';
 
 Future<void> loadFonts() async {
   Future<void> load(String family, List<String> files) async {
@@ -174,6 +177,23 @@ http.Client fakeMarkets() => MockClient((req) async {
   return http.Response('', 404);
 });
 
+/// Newsletter con la edición de ejemplo y una anterior (para el archivo).
+Future<NewsletterState> newsletter() async {
+  final s = NewsletterState(
+    client: MockClient((_) async => http.Response('', 404)),
+  );
+  await s.init();
+  final text = File('assets/newsletter/ejemplo.json').readAsStringSync();
+  final old = jsonDecode(text) as Map<String, dynamic>;
+  old['fecha'] = '2026-11-20';
+  old['titulo'] = 'EJEMPLO: semana de bancos centrales';
+  ((old['empresas'] as List).first as Map)['precio'] = 47.1;
+  ((old['empresas'] as List).first as Map)['etiqueta'] = 'PRECIO_JUSTO';
+  await s.publicar(await s.importar(jsonEncode(old)));
+  await s.publicar(await s.importar(text));
+  return s;
+}
+
 Future<(AppState, MarketState)> setup(
   WidgetTester tester, {
   bool key = true,
@@ -207,24 +227,27 @@ Future<void> shot(
   Future<void> Function()? then,
 }) async {
   final (state, market) = await setup(tester);
+  final news = (await tester.runAsync(newsletter))!;
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    PulsoApp(state: state, market: market, themeMode: mode),
+    PulsoApp(state: state, market: market, news: news, themeMode: mode),
   );
   market.stop();
   await tester.pump(const Duration(milliseconds: 300));
   if (tab > 0) {
-    final labels = [
-      'Inicio',
-      'Mercados',
-      'Países',
-      'Calendario',
-      'Calcular',
-      'Alertas',
+    // En teléfono solo se ve el nombre de la sección activa: se toca el ícono.
+    const icons = [
+      Icons.space_dashboard_outlined,
+      Icons.show_chart_rounded,
+      Icons.public_outlined,
+      Icons.event_outlined,
+      Icons.calculate_outlined,
+      Icons.newspaper_outlined,
+      Icons.notifications_none_rounded,
     ];
-    await tester.tap(find.text(labels[tab]).last);
+    await tester.tap(find.byIcon(icons[tab]).last);
     await tester.pump(const Duration(milliseconds: 400));
   }
   if (then != null) await then();
@@ -320,7 +343,60 @@ void main() {
     ),
   );
   testWidgets('calendario', (t) => shot(t, '07_calendario', phone, tab: 3));
-  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 5));
+  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 6));
+  testWidgets(
+    'newsletter',
+    (t) => shot(t, '20_newsletter', const Size(390, 2600), tab: 5),
+  );
+  testWidgets(
+    'newsletter empresa',
+    (t) => shot(
+      t,
+      '21_newsletter_empresa',
+      const Size(390, 2900),
+      tab: 5,
+      then: () async {
+        await t.tap(find.text('ANDC').first);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'newsletter archivo',
+    (t) => shot(
+      t,
+      '22_newsletter_archivo',
+      phone,
+      tab: 5,
+      then: () async {
+        await t.tap(find.text('Archivo'));
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'newsletter suscripcion',
+    (t) => shot(
+      t,
+      '23_newsletter_suscripcion',
+      const Size(390, 1000),
+      tab: 5,
+      then: () async {
+        await t.tap(find.byTooltip('Más opciones'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 600));
+        await t.pump(const Duration(milliseconds: 600));
+        await t.tap(find.text('Suscribirme por correo'));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'newsletter mac',
+    (t) => shot(t, '24_newsletter_mac', mac, tab: 5),
+  );
   testWidgets('calculadoras', (t) => shot(t, '13_calculadoras', phone, tab: 4));
   for (final (i, name, title) in [
     (14, 'cdt', 'CDT e interés compuesto'),

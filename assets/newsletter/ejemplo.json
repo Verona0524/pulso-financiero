@@ -1,0 +1,1054 @@
+{
+  "version": 1,
+  "fecha": "2026-12-11",
+  "estado": "APROBADA",
+  "titulo": "EJEMPLO: el dólar se toma un respiro",
+  "subtitulo": "Edición de muestra con empresas y cifras ficticias, para probar la sección.",
+  "semana_en_3_lineas": [
+    "El índice del dólar (DXY) bajó y las monedas de América Latina respiraron.",
+    "El petróleo subió por segunda semana y el VIX siguió tranquilo.",
+    "Tres empresas (ficticias) para estudiar: una castigada, una en su precio y una que se calentó."
+  ],
+  "dolar": {
+    "resumen": "El dólar se debilitó frente a casi todas las monedas grandes. El euro y el yen ganaron terreno y el peso colombiano tuvo su mejor semana del mes.",
+    "que_significa": "Si vas a comprar dólares para un viaje o una importación, la semana fue un poco más favorable. Si recibes ingresos en dólares, te alcanzan para algo menos en pesos.",
+    "indicadores": [
+      {
+        "nombre": "DXY",
+        "valor": 101.8,
+        "cambio_pct": -0.9
+      },
+      {
+        "nombre": "EUR/USD",
+        "valor": 1.112,
+        "cambio_pct": 0.7
+      },
+      {
+        "nombre": "USD/JPY",
+        "valor": 148.2,
+        "cambio_pct": -1.1
+      },
+      {
+        "nombre": "USD/COP",
+        "valor": 3910,
+        "cambio_pct": -1.6
+      },
+      {
+        "nombre": "Petróleo Brent",
+        "valor": 78.4,
+        "cambio_pct": 2.3
+      },
+      {
+        "nombre": "Bono EE. UU. 10 años",
+        "valor": 4.12,
+        "cambio_pct": -1.2,
+        "nota": "rendimiento en %"
+      },
+      {
+        "nombre": "VIX",
+        "valor": 14.6,
+        "cambio_pct": -3.0
+      }
+    ]
+  },
+  "empresas": [
+    {
+      "ticker": "ANDC",
+      "nombre": "Andina Café Co.",
+      "mercado": "NASDAQ (ficticia)",
+      "moneda": "USD",
+      "etiqueta": "SUBVALORADA",
+      "precio": 41.3,
+      "cambio_pct": -6.8,
+      "rango_52s": {
+        "min": 39.42,
+        "max": 62.51
+      },
+      "valoracion": {
+        "tasa_descuento_pct": 9.5,
+        "escenarios": [
+          {
+            "nombre": "pesimista",
+            "valor": 44,
+            "supuestos": "Ventas planas 3 años y márgenes un punto más bajos."
+          },
+          {
+            "nombre": "base",
+            "valor": 56,
+            "supuestos": "Ventas +5 % al año y margen estable."
+          },
+          {
+            "nombre": "optimista",
+            "valor": 68,
+            "supuestos": "Ventas +8 % y recupera el margen de 2022."
+          }
+        ]
+      },
+      "historia": [
+        {
+          "anio": 2019,
+          "ingresos": 2171,
+          "utilidad": 239,
+          "caja_libre": 227,
+          "capex": 130,
+          "deuda": 1050,
+          "recompras": 72
+        },
+        {
+          "anio": 2020,
+          "ingresos": 2329,
+          "utilidad": 256,
+          "caja_libre": 221,
+          "capex": 140,
+          "deuda": 998,
+          "recompras": 77
+        },
+        {
+          "anio": 2021,
+          "ingresos": 2418,
+          "utilidad": 266,
+          "caja_libre": 216,
+          "capex": 145,
+          "deuda": 945,
+          "recompras": 80
+        },
+        {
+          "anio": 2022,
+          "ingresos": 2495,
+          "utilidad": 274,
+          "caja_libre": 231,
+          "capex": 150,
+          "deuda": 892,
+          "recompras": 82
+        },
+        {
+          "anio": 2023,
+          "ingresos": 2647,
+          "utilidad": 291,
+          "caja_libre": 269,
+          "capex": 159,
+          "deuda": 840,
+          "recompras": 87
+        },
+        {
+          "anio": 2024,
+          "ingresos": 2912,
+          "utilidad": 320,
+          "caja_libre": 316,
+          "capex": 175,
+          "deuda": 788,
+          "recompras": 96
+        },
+        {
+          "anio": 2025,
+          "ingresos": 3234,
+          "utilidad": 356,
+          "caja_libre": 344,
+          "capex": 194,
+          "deuda": 735,
+          "recompras": 107
+        }
+      ],
+      "precios_52s": [
+        {
+          "fecha": "2025-12-12",
+          "cierre": 62.51
+        },
+        {
+          "fecha": "2025-12-19",
+          "cierre": 60.23
+        },
+        {
+          "fecha": "2025-12-26",
+          "cierre": 59.0
+        },
+        {
+          "fecha": "2026-01-02",
+          "cierre": 59.93
+        },
+        {
+          "fecha": "2026-01-09",
+          "cierre": 57.5
+        },
+        {
+          "fecha": "2026-01-16",
+          "cierre": 52.84
+        },
+        {
+          "fecha": "2026-01-23",
+          "cierre": 52.22
+        },
+        {
+          "fecha": "2026-01-30",
+          "cierre": 53.95
+        },
+        {
+          "fecha": "2026-02-06",
+          "cierre": 52.88
+        },
+        {
+          "fecha": "2026-02-13",
+          "cierre": 52.18
+        },
+        {
+          "fecha": "2026-02-20",
+          "cierre": 55.73
+        },
+        {
+          "fecha": "2026-02-27",
+          "cierre": 58.49
+        },
+        {
+          "fecha": "2026-03-06",
+          "cierre": 56.75
+        },
+        {
+          "fecha": "2026-03-13",
+          "cierre": 55.58
+        },
+        {
+          "fecha": "2026-03-20",
+          "cierre": 56.8
+        },
+        {
+          "fecha": "2026-03-27",
+          "cierre": 54.91
+        },
+        {
+          "fecha": "2026-04-03",
+          "cierre": 50.1
+        },
+        {
+          "fecha": "2026-04-10",
+          "cierre": 48.8
+        },
+        {
+          "fecha": "2026-04-17",
+          "cierre": 50.25
+        },
+        {
+          "fecha": "2026-04-24",
+          "cierre": 49.09
+        },
+        {
+          "fecha": "2026-05-01",
+          "cierre": 47.86
+        },
+        {
+          "fecha": "2026-05-08",
+          "cierre": 51.07
+        },
+        {
+          "fecha": "2026-05-15",
+          "cierre": 54.29
+        },
+        {
+          "fecha": "2026-05-22",
+          "cierre": 53.1
+        },
+        {
+          "fecha": "2026-05-29",
+          "cierre": 52.0
+        },
+        {
+          "fecha": "2026-06-05",
+          "cierre": 53.52
+        },
+        {
+          "fecha": "2026-06-12",
+          "cierre": 52.26
+        },
+        {
+          "fecha": "2026-06-19",
+          "cierre": 47.45
+        },
+        {
+          "fecha": "2026-06-26",
+          "cierre": 45.54
+        },
+        {
+          "fecha": "2026-07-03",
+          "cierre": 46.71
+        },
+        {
+          "fecha": "2026-07-10",
+          "cierre": 45.47
+        },
+        {
+          "fecha": "2026-07-17",
+          "cierre": 43.68
+        },
+        {
+          "fecha": "2026-07-24",
+          "cierre": 46.4
+        },
+        {
+          "fecha": "2026-07-31",
+          "cierre": 49.96
+        },
+        {
+          "fecha": "2026-08-07",
+          "cierre": 49.29
+        },
+        {
+          "fecha": "2026-08-14",
+          "cierre": 48.28
+        },
+        {
+          "fecha": "2026-08-21",
+          "cierre": 50.07
+        },
+        {
+          "fecha": "2026-08-28",
+          "cierre": 49.49
+        },
+        {
+          "fecha": "2026-09-04",
+          "cierre": 44.85
+        },
+        {
+          "fecha": "2026-09-11",
+          "cierre": 42.42
+        },
+        {
+          "fecha": "2026-09-18",
+          "cierre": 43.3
+        },
+        {
+          "fecha": "2026-09-25",
+          "cierre": 42.01
+        },
+        {
+          "fecha": "2026-10-02",
+          "cierre": 39.68
+        },
+        {
+          "fecha": "2026-10-09",
+          "cierre": 41.79
+        },
+        {
+          "fecha": "2026-10-16",
+          "cierre": 45.54
+        },
+        {
+          "fecha": "2026-10-23",
+          "cierre": 45.35
+        },
+        {
+          "fecha": "2026-10-30",
+          "cierre": 44.4
+        },
+        {
+          "fecha": "2026-11-06",
+          "cierre": 46.43
+        },
+        {
+          "fecha": "2026-11-13",
+          "cierre": 46.59
+        },
+        {
+          "fecha": "2026-11-20",
+          "cierre": 42.27
+        },
+        {
+          "fecha": "2026-11-27",
+          "cierre": 39.42
+        },
+        {
+          "fecha": "2026-12-04",
+          "cierre": 41.3
+        }
+      ],
+      "caida_desde_maximo_pct": -33.9,
+      "per_futuro": 13.2,
+      "ev_ebitda": 8.1,
+      "margen_bruto_pct": 38.5,
+      "margen_operativo_pct": 14.2,
+      "margen_neto_pct": 10.9,
+      "que_hace": "Tuesta y vende café empacado en supermercados de América Latina y tiene una cadena de 900 tiendas.",
+      "que_paso": "Cayó después de que el precio del grano subió y la empresa advirtió que sus márgenes del trimestre serían menores.",
+      "lo_bueno": [
+        "Genera caja libre todos los años desde 2019.",
+        "La deuda baja año tras año."
+      ],
+      "lo_que_preocupa": [
+        "Depende del precio del grano, que no controla.",
+        "Las tiendas crecen más despacio que antes."
+      ],
+      "calculo_al_reves": "Al precio de hoy, el mercado está descontando que las ventas crezcan solo 1 % al año durante 10 años.",
+      "crecimiento_implicito_pct": 1.0,
+      "cifras_a_vigilar": [
+        "Margen bruto del próximo trimestre",
+        "Ventas en tiendas abiertas hace más de un año",
+        "Precio del grano de café"
+      ]
+    },
+    {
+      "ticker": "NMBS",
+      "nombre": "Nimbus Chips",
+      "mercado": "NASDAQ (ficticia)",
+      "moneda": "USD",
+      "etiqueta": "PRECIO_JUSTO",
+      "precio": 151.2,
+      "cambio_pct": 1.9,
+      "rango_52s": {
+        "min": 112.64,
+        "max": 155.88
+      },
+      "valoracion": {
+        "tasa_descuento_pct": 10.5,
+        "escenarios": [
+          {
+            "nombre": "pesimista",
+            "valor": 118,
+            "supuestos": "La demanda de centros de datos se enfría en 2027."
+          },
+          {
+            "nombre": "base",
+            "valor": 148,
+            "supuestos": "Ventas +12 % al año y margen estable."
+          },
+          {
+            "nombre": "optimista",
+            "valor": 182,
+            "supuestos": "Ventas +18 % con nuevos clientes en autos."
+          }
+        ]
+      },
+      "historia": [
+        {
+          "anio": 2019,
+          "ingresos": 5596,
+          "utilidad": 1175,
+          "caja_libre": 1014,
+          "capex": 336,
+          "deuda": 2700,
+          "recompras": 353
+        },
+        {
+          "anio": 2020,
+          "ingresos": 6191,
+          "utilidad": 1300,
+          "caja_libre": 1054,
+          "capex": 371,
+          "deuda": 2565,
+          "recompras": 390
+        },
+        {
+          "anio": 2021,
+          "ingresos": 6805,
+          "utilidad": 1429,
+          "caja_libre": 1202,
+          "capex": 408,
+          "deuda": 2430,
+          "recompras": 429
+        },
+        {
+          "anio": 2022,
+          "ingresos": 7693,
+          "utilidad": 1616,
+          "caja_libre": 1495,
+          "capex": 462,
+          "deuda": 2295,
+          "recompras": 485
+        },
+        {
+          "anio": 2023,
+          "ingresos": 9018,
+          "utilidad": 1894,
+          "caja_libre": 1868,
+          "capex": 541,
+          "deuda": 2160,
+          "recompras": 568
+        },
+        {
+          "anio": 2024,
+          "ingresos": 10670,
+          "utilidad": 2241,
+          "caja_libre": 2169,
+          "capex": 640,
+          "deuda": 2025,
+          "recompras": 672
+        },
+        {
+          "anio": 2025,
+          "ingresos": 12322,
+          "utilidad": 2588,
+          "caja_libre": 2295,
+          "capex": 739,
+          "deuda": 1890,
+          "recompras": 776
+        }
+      ],
+      "precios_52s": [
+        {
+          "fecha": "2025-12-12",
+          "cierre": 123.82
+        },
+        {
+          "fecha": "2025-12-19",
+          "cierre": 122.64
+        },
+        {
+          "fecha": "2025-12-26",
+          "cierre": 124.76
+        },
+        {
+          "fecha": "2026-01-02",
+          "cierre": 119.48
+        },
+        {
+          "fecha": "2026-01-09",
+          "cierre": 112.64
+        },
+        {
+          "fecha": "2026-01-16",
+          "cierre": 115.63
+        },
+        {
+          "fecha": "2026-01-23",
+          "cierre": 121.27
+        },
+        {
+          "fecha": "2026-01-30",
+          "cierre": 120.57
+        },
+        {
+          "fecha": "2026-02-06",
+          "cierre": 122.32
+        },
+        {
+          "fecha": "2026-02-13",
+          "cierre": 131.53
+        },
+        {
+          "fecha": "2026-02-20",
+          "cierre": 135.88
+        },
+        {
+          "fecha": "2026-02-27",
+          "cierre": 131.45
+        },
+        {
+          "fecha": "2026-03-06",
+          "cierre": 130.22
+        },
+        {
+          "fecha": "2026-03-13",
+          "cierre": 132.87
+        },
+        {
+          "fecha": "2026-03-20",
+          "cierre": 128.25
+        },
+        {
+          "fecha": "2026-03-27",
+          "cierre": 120.5
+        },
+        {
+          "fecha": "2026-04-03",
+          "cierre": 121.95
+        },
+        {
+          "fecha": "2026-04-10",
+          "cierre": 127.23
+        },
+        {
+          "fecha": "2026-04-17",
+          "cierre": 126.41
+        },
+        {
+          "fecha": "2026-04-24",
+          "cierre": 127.24
+        },
+        {
+          "fecha": "2026-05-01",
+          "cierre": 136.33
+        },
+        {
+          "fecha": "2026-05-08",
+          "cierre": 142.11
+        },
+        {
+          "fecha": "2026-05-15",
+          "cierre": 138.74
+        },
+        {
+          "fecha": "2026-05-22",
+          "cierre": 137.56
+        },
+        {
+          "fecha": "2026-05-29",
+          "cierre": 140.81
+        },
+        {
+          "fecha": "2026-06-05",
+          "cierre": 137.09
+        },
+        {
+          "fecha": "2026-06-12",
+          "cierre": 128.72
+        },
+        {
+          "fecha": "2026-06-19",
+          "cierre": 128.68
+        },
+        {
+          "fecha": "2026-06-26",
+          "cierre": 133.48
+        },
+        {
+          "fecha": "2026-07-03",
+          "cierre": 132.49
+        },
+        {
+          "fecha": "2026-07-10",
+          "cierre": 132.29
+        },
+        {
+          "fecha": "2026-07-17",
+          "cierre": 140.94
+        },
+        {
+          "fecha": "2026-07-24",
+          "cierre": 147.95
+        },
+        {
+          "fecha": "2026-07-31",
+          "cierre": 145.69
+        },
+        {
+          "fecha": "2026-08-07",
+          "cierre": 144.63
+        },
+        {
+          "fecha": "2026-08-14",
+          "cierre": 148.5
+        },
+        {
+          "fecha": "2026-08-21",
+          "cierre": 145.91
+        },
+        {
+          "fecha": "2026-08-28",
+          "cierre": 137.23
+        },
+        {
+          "fecha": "2026-09-04",
+          "cierre": 135.79
+        },
+        {
+          "fecha": "2026-09-11",
+          "cierre": 140.04
+        },
+        {
+          "fecha": "2026-09-18",
+          "cierre": 138.86
+        },
+        {
+          "fecha": "2026-09-25",
+          "cierre": 137.55
+        },
+        {
+          "fecha": "2026-10-02",
+          "cierre": 145.46
+        },
+        {
+          "fecha": "2026-10-09",
+          "cierre": 153.44
+        },
+        {
+          "fecha": "2026-10-16",
+          "cierre": 152.3
+        },
+        {
+          "fecha": "2026-10-23",
+          "cierre": 151.39
+        },
+        {
+          "fecha": "2026-10-30",
+          "cierre": 155.88
+        },
+        {
+          "fecha": "2026-11-06",
+          "cierre": 154.59
+        },
+        {
+          "fecha": "2026-11-13",
+          "cierre": 145.94
+        },
+        {
+          "fecha": "2026-11-20",
+          "cierre": 143.25
+        },
+        {
+          "fecha": "2026-11-27",
+          "cierre": 146.91
+        },
+        {
+          "fecha": "2026-12-04",
+          "cierre": 151.2
+        }
+      ],
+      "caida_desde_maximo_pct": -3.0,
+      "per_futuro": 27.4,
+      "ev_ebitda": 19.6,
+      "margen_bruto_pct": 61.0,
+      "margen_operativo_pct": 29.5,
+      "margen_neto_pct": 21.3,
+      "que_hace": "Diseña chips de memoria para centros de datos y los fabrica con terceros.",
+      "que_paso": "Subió con fuerza tras anunciar un contrato con un proveedor de nube.",
+      "lo_bueno": [
+        "Márgenes altos y crecientes.",
+        "Recompra acciones con la caja que le sobra."
+      ],
+      "lo_que_preocupa": [
+        "Pocos clientes concentran la mitad de las ventas.",
+        "El sector de chips es cíclico."
+      ],
+      "calculo_al_reves": "El precio actual supone ventas creciendo 12 % al año: justo lo que pide el escenario base.",
+      "crecimiento_implicito_pct": 12.0,
+      "cifras_a_vigilar": [
+        "Ventas a centros de datos",
+        "Inventarios",
+        "Peso del cliente más grande"
+      ]
+    },
+    {
+      "ticker": "ORBV",
+      "nombre": "Órbita Viajes",
+      "mercado": "NASDAQ (ficticia)",
+      "moneda": "USD",
+      "etiqueta": "SOBREVALORADA",
+      "precio": 63.8,
+      "cambio_pct": 9.4,
+      "rango_52s": {
+        "min": 22.0,
+        "max": 63.8
+      },
+      "valoracion": {
+        "tasa_descuento_pct": 12.0,
+        "escenarios": [
+          {
+            "nombre": "pesimista",
+            "valor": 30,
+            "supuestos": "Las reservas vuelven a niveles de 2023."
+          },
+          {
+            "nombre": "base",
+            "valor": 42,
+            "supuestos": "Reservas +15 % al año con margen de 8 %."
+          },
+          {
+            "nombre": "optimista",
+            "valor": 55,
+            "supuestos": "Reservas +25 % y margen de 12 %."
+          }
+        ]
+      },
+      "historia": [
+        {
+          "anio": 2019,
+          "ingresos": 805,
+          "utilidad": 48,
+          "caja_libre": 39,
+          "capex": 48,
+          "deuda": 400,
+          "recompras": 14
+        },
+        {
+          "anio": 2020,
+          "ingresos": 946,
+          "utilidad": 57,
+          "caja_libre": 48,
+          "capex": 57,
+          "deuda": 380,
+          "recompras": 17
+        },
+        {
+          "anio": 2021,
+          "ingresos": 1145,
+          "utilidad": 69,
+          "caja_libre": 64,
+          "capex": 69,
+          "deuda": 360,
+          "recompras": 21
+        },
+        {
+          "anio": 2022,
+          "ingresos": 1436,
+          "utilidad": 86,
+          "caja_libre": 85,
+          "capex": 86,
+          "deuda": 340,
+          "recompras": 26
+        },
+        {
+          "anio": 2023,
+          "ingresos": 1819,
+          "utilidad": 109,
+          "caja_libre": 106,
+          "capex": 109,
+          "deuda": 320,
+          "recompras": 33
+        },
+        {
+          "anio": 2024,
+          "ingresos": 2248,
+          "utilidad": 135,
+          "caja_libre": 120,
+          "capex": 135,
+          "deuda": 300,
+          "recompras": 40
+        },
+        {
+          "anio": 2025,
+          "ingresos": 2681,
+          "utilidad": 161,
+          "caja_libre": 132,
+          "capex": 161,
+          "deuda": 280,
+          "recompras": 48
+        }
+      ],
+      "precios_52s": [
+        {
+          "fecha": "2025-12-12",
+          "cierre": 22.0
+        },
+        {
+          "fecha": "2025-12-19",
+          "cierre": 22.95
+        },
+        {
+          "fecha": "2025-12-26",
+          "cierre": 22.58
+        },
+        {
+          "fecha": "2026-01-02",
+          "cierre": 22.48
+        },
+        {
+          "fecha": "2026-01-09",
+          "cierre": 24.27
+        },
+        {
+          "fecha": "2026-01-16",
+          "cierre": 26.04
+        },
+        {
+          "fecha": "2026-01-23",
+          "cierre": 26.63
+        },
+        {
+          "fecha": "2026-01-30",
+          "cierre": 27.91
+        },
+        {
+          "fecha": "2026-02-06",
+          "cierre": 30.19
+        },
+        {
+          "fecha": "2026-02-13",
+          "cierre": 31.11
+        },
+        {
+          "fecha": "2026-02-20",
+          "cierre": 30.69
+        },
+        {
+          "fecha": "2026-02-27",
+          "cierre": 31.22
+        },
+        {
+          "fecha": "2026-03-06",
+          "cierre": 32.24
+        },
+        {
+          "fecha": "2026-03-13",
+          "cierre": 31.89
+        },
+        {
+          "fecha": "2026-03-20",
+          "cierre": 31.55
+        },
+        {
+          "fecha": "2026-03-27",
+          "cierre": 33.07
+        },
+        {
+          "fecha": "2026-04-03",
+          "cierre": 34.84
+        },
+        {
+          "fecha": "2026-04-10",
+          "cierre": 35.43
+        },
+        {
+          "fecha": "2026-04-17",
+          "cierre": 36.6
+        },
+        {
+          "fecha": "2026-04-24",
+          "cierre": 38.97
+        },
+        {
+          "fecha": "2026-05-01",
+          "cierre": 40.19
+        },
+        {
+          "fecha": "2026-05-08",
+          "cierre": 39.92
+        },
+        {
+          "fecha": "2026-05-15",
+          "cierre": 40.42
+        },
+        {
+          "fecha": "2026-05-22",
+          "cierre": 41.52
+        },
+        {
+          "fecha": "2026-05-29",
+          "cierre": 41.26
+        },
+        {
+          "fecha": "2026-06-05",
+          "cierre": 40.7
+        },
+        {
+          "fecha": "2026-06-12",
+          "cierre": 41.95
+        },
+        {
+          "fecha": "2026-06-19",
+          "cierre": 43.68
+        },
+        {
+          "fecha": "2026-06-26",
+          "cierre": 44.25
+        },
+        {
+          "fecha": "2026-07-03",
+          "cierre": 45.27
+        },
+        {
+          "fecha": "2026-07-10",
+          "cierre": 47.68
+        },
+        {
+          "fecha": "2026-07-17",
+          "cierre": 49.19
+        },
+        {
+          "fecha": "2026-07-24",
+          "cierre": 49.1
+        },
+        {
+          "fecha": "2026-07-31",
+          "cierre": 49.59
+        },
+        {
+          "fecha": "2026-08-07",
+          "cierre": 50.79
+        },
+        {
+          "fecha": "2026-08-14",
+          "cierre": 50.65
+        },
+        {
+          "fecha": "2026-08-21",
+          "cierre": 49.93
+        },
+        {
+          "fecha": "2026-08-28",
+          "cierre": 50.89
+        },
+        {
+          "fecha": "2026-09-04",
+          "cierre": 52.56
+        },
+        {
+          "fecha": "2026-09-11",
+          "cierre": 53.1
+        },
+        {
+          "fecha": "2026-09-18",
+          "cierre": 53.96
+        },
+        {
+          "fecha": "2026-09-25",
+          "cierre": 56.34
+        },
+        {
+          "fecha": "2026-10-02",
+          "cierre": 58.11
+        },
+        {
+          "fecha": "2026-10-09",
+          "cierre": 58.21
+        },
+        {
+          "fecha": "2026-10-16",
+          "cierre": 58.71
+        },
+        {
+          "fecha": "2026-10-23",
+          "cierre": 60.03
+        },
+        {
+          "fecha": "2026-10-30",
+          "cierre": 60.05
+        },
+        {
+          "fecha": "2026-11-06",
+          "cierre": 59.22
+        },
+        {
+          "fecha": "2026-11-13",
+          "cierre": 59.91
+        },
+        {
+          "fecha": "2026-11-20",
+          "cierre": 61.49
+        },
+        {
+          "fecha": "2026-11-27",
+          "cierre": 62.0
+        },
+        {
+          "fecha": "2026-12-04",
+          "cierre": 63.8
+        }
+      ],
+      "caida_desde_maximo_pct": 0.0,
+      "per_futuro": 48.9,
+      "ev_ebitda": 31.2,
+      "margen_bruto_pct": 72.0,
+      "margen_operativo_pct": 7.8,
+      "margen_neto_pct": 5.6,
+      "que_hace": "Plataforma de reservas de vuelos y hoteles para viajeros de América Latina.",
+      "que_paso": "Recién salida a bolsa; casi triplicó su precio en el año por el entusiasmo con los viajes.",
+      "lo_bueno": [
+        "Crece rápido y tiene caja neta.",
+        "Clientes fieles: 6 de cada 10 reservas son de usuarios que repiten."
+      ],
+      "lo_que_preocupa": [
+        "El precio ya supone un crecimiento muy alto.",
+        "Competidores grandes con más dinero."
+      ],
+      "calculo_al_reves": "Para justificar el precio de hoy, las ventas tendrían que crecer 30 % al año durante 10 años.",
+      "crecimiento_implicito_pct": 30.0,
+      "cifras_a_vigilar": [
+        "Reservas brutas",
+        "Margen operativo",
+        "Gasto en publicidad sobre ventas"
+      ]
+    }
+  ],
+  "leccion": {
+    "titulo": "El cálculo al revés",
+    "texto": "En vez de preguntar cuánto vale una empresa, se pregunta qué tiene que pasar para que valga lo que cuesta hoy. En Órbita Viajes la respuesta es exigente: 30 % de crecimiento por 10 años. En Andina Café es lo contrario: con 1 % al año ya alcanza."
+  },
+  "cierre": "Gracias por leer. La próxima semana, tres empresas nuevas."
+}

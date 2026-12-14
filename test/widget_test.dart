@@ -15,6 +15,7 @@ import 'package:pulso_financiero/models.dart';
 import 'package:pulso_financiero/screens/calculators_screen.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
+import 'package:pulso_financiero/newsletter/newsletter_state.dart';
 
 /// Respuesta CSV de prueba con la forma del formato SDMX-CSV del BIS.
 String csv(List<String> periods, List<double> values) {
@@ -135,7 +136,9 @@ void main() {
       await state.init();
       await market.init();
     });
-    await tester.pumpWidget(PulsoApp(state: state, market: market));
+    await tester.pumpWidget(
+      PulsoApp(state: state, market: market, news: NewsletterState()),
+    );
     await tester.runAsync(() => market.tick());
     await tester.pump();
     expect(find.textContaining('Colombia'), findsWidgets);
