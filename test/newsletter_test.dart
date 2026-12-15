@@ -225,6 +225,8 @@ void main() {
     expect(find.text('PRECIO JUSTO'), findsOneWidget);
     expect(find.text('SOBREVALORADA'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('ANDC').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ANDC').first);
     await tester.pumpAndSettle();
     expect(find.text('Andina Café Co.'), findsOneWidget);
@@ -233,6 +235,8 @@ void main() {
     expect(find.text('Cuánto vale'), findsOneWidget);
 
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, 3000));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Archivo'));
     await tester.pumpAndSettle();

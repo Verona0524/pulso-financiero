@@ -20,13 +20,22 @@ const advertenciaParrafos = [
       'un asesor financiero autorizado.',
 ];
 
-/// Recordatorio corto para el cierre de cada edición.
+/// Nota que acompaña la advertencia: aclara, en términos de Colombia, que
+/// la app no presta asesoría ni hace recomendaciones profesionales.
+const notaNoAsesoria =
+    'Pulso Financiero no es una entidad vigilada por la Superintendencia '
+    'Financiera de Colombia ni presta asesoría de inversión. Nada de lo que '
+    'publicamos es una recomendación profesional en los términos del Decreto '
+    '2555 de 2010: no tiene en cuenta tu perfil de riesgo, tus objetivos ni tu '
+    'situación financiera.';
+
+/// Recordatorio corto para el cierre de cada edición y de cada empresa.
 const recordatorioLegal =
-    'Análisis educativo e informativo. No es una recomendación de inversión: '
-    'la decisión de comprar o vender es 100 % tuya.';
+    'Contenido educativo e informativo. No es una recomendación de inversión '
+    'ni una asesoría personalizada: la decisión de comprar o vender es 100 % '
+    'tuya.';
 
 /// Autorización para el tratamiento de datos (Ley 1581 de 2012).
-/// BORRADOR: revisarlo con un abogado antes de lanzar la sección.
 const autorizacionDatosCorta =
     'Autorizo a Pulso Financiero a tratar mi correo electrónico para '
     'enviarme la newsletter, según la Política de tratamiento de datos '

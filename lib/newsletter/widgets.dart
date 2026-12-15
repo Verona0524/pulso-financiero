@@ -56,6 +56,8 @@ class AdvertenciaCard extends StatelessWidget {
             const SizedBox(height: 8),
             BoldText(par, style: t.bodySmall?.copyWith(color: p.text)),
           ],
+          const SizedBox(height: 10),
+          Text(notaNoAsesoria, style: t.bodySmall),
         ],
       ),
     );
