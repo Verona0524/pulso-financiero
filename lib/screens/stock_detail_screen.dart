@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/market_api.dart';
@@ -7,8 +10,8 @@ import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 
-/// Detalle de una acción con la gráfica por periodo:
-/// Día (por horas), Semana (por días), Mes (días del mes) y Año (por meses).
+/// Detalle de una acción: nombre y precio grandes, gráfica limpia de borde a
+/// borde y el selector de periodo debajo (1D, 1S, 1M, 6M, 1A, 5A, Máx).
 class StockDetailScreen extends StatefulWidget {
   final MarketState m;
   final String symbol;
@@ -33,20 +36,15 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
 
   static const _wd = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
-  String _label(DateTime d) => switch (range) {
-    ChartRange.dia => HourlyChart.hhmm(d),
-    ChartRange.semana => '${_wd[d.weekday - 1]} ${d.day}',
-    ChartRange.mes => '${d.day} ${monthShort(d)}',
-    ChartRange.anio => '${monthShort(d)} ${d.year % 100}',
-  };
-
   String _tooltip(DateTime d) => switch (range) {
-    ChartRange.dia => '${d.day} ${monthShort(d)} · ${HourlyChart.hhmm(d)}',
-    ChartRange.anio => '${cap(monthShort(d))} ${d.year}',
-    _ => '${_wd[d.weekday - 1]} ${d.day} ${monthShort(d)} ${d.year}',
+    ChartRange.dia => HourlyChart.hhmm(d),
+    ChartRange.semana ||
+    ChartRange.mes ||
+    ChartRange.seisMeses => '${_wd[d.weekday - 1]} ${d.day} ${monthShort(d)}',
+    _ => '${cap(monthShort(d))} ${d.year}',
   };
 
-  String _usd(double v) => 'US\$${fmtNum(v)}';
+  static String _usd(double v) => '\$${fmtNum(v)}';
 
   @override
   Widget build(BuildContext context) {
@@ -59,166 +57,504 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
         final t = Theme.of(context).textTheme;
         final p = context.pal;
         final inList = m.symbols.contains(symbol);
+        final name = widget.name ?? stockNames[symbol];
         return Scaffold(
-          appBar: AppBar(
-            actions: [
-              TextButton.icon(
-                onPressed: () async {
-                  if (inList) {
-                    await m.removeSymbol(symbol);
-                  } else {
-                    final msg = await m.addSymbol(symbol);
-                    if (msg != null && context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(msg)));
-                    }
-                  }
-                },
-                icon: Icon(inList ? Icons.check_rounded : Icons.add_rounded),
-                label: Text(inList ? 'En mi lista' : 'Agregar a mi lista'),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
+          appBar: AppBar(),
           body: ContentWidth(
             max: 720,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-              children: [
-                Row(
+            child: FutureBuilder<List<PricePoint>>(
+              future: _chart(range),
+              builder: (context, snap) {
+                final pts = snap.data ?? const <PricePoint>[];
+                // Referencia: cierre anterior en 1D; inicio del periodo en
+                // los demás.
+                final ref = range == ChartRange.dia
+                    ? q?.prevClose
+                    : (pts.isEmpty ? null : pts.first.price);
+                final last = q?.price ?? (pts.isEmpty ? null : pts.last.price);
+                final diff = (last != null && ref != null) ? last - ref : null;
+                final pct = (diff != null && ref != 0)
+                    ? diff / ref! * 100
+                    : null;
+                final c = p.change(diff);
+                return ListView(
+                  padding: const EdgeInsets.only(bottom: 32),
                   children: [
-                    SymbolBadge(symbol, size: 52),
-                    const SizedBox(width: 14),
-                    Expanded(
+                    // Nombre grande y círculo con el ticker
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name ?? symbol,
+                                  style: t.displaySmall,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  name == null
+                                      ? 'Acción de EE. UU.'
+                                      : '$symbol • $name',
+                                  style: t.titleMedium?.copyWith(
+                                    color: p.muted,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _TickerCircle(symbol),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Precio y variación
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(symbol, style: t.headlineMedium),
-                          Text(
-                            widget.name ??
-                                stockNames[symbol] ??
-                                'Acción de EE. UU.',
-                            style: t.bodySmall,
-                          ),
+                          last == null
+                              ? const Skeleton(height: 44, width: 200)
+                              : Text(
+                                  _usd(last),
+                                  style: t.displayMedium?.copyWith(
+                                    fontFeatures: tabular,
+                                    letterSpacing: -1.2,
+                                  ),
+                                ),
+                          const SizedBox(height: 6),
+                          if (diff != null && pct != null)
+                            Text.rich(
+                              TextSpan(
+                                style: t.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  fontFeatures: tabular,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text:
+                                        '${diff < 0 ? '−' : '+'} ${_usd(diff.abs())}  ',
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        '${diff < 0 ? '↓' : '↑'} ${fmtNum(pct.abs())}%',
+                                    style: TextStyle(color: c),
+                                  ),
+                                  TextSpan(
+                                    text: '  · ${cap(range.changeLabel)}',
+                                    style: TextStyle(color: p.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          Text(marketStatus(m.api.clock()), style: t.bodySmall),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Gráfica de borde a borde
+                    SizedBox(
+                      height: 280,
+                      child: pts.length >= 2
+                          ? _CleanChart(
+                              pts,
+                              reference: ref,
+                              color: c,
+                              format: fmtNum,
+                              tooltip: (d, v) => '${_tooltip(d)}\n${_usd(v)}',
+                            )
+                          : Center(
+                              child: snap.hasError
+                                  ? TextButton(
+                                      onPressed: () =>
+                                          setState(() => _charts.remove(range)),
+                                      child: const Text(
+                                        'No se pudo cargar la gráfica. Reintentar',
+                                      ),
+                                    )
+                                  : snap.connectionState == ConnectionState.done
+                                  ? Text(
+                                      'Sin datos para este periodo',
+                                      style: t.bodySmall,
+                                    )
+                                  : const CircularProgressIndicator(),
+                            ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Selector de periodo debajo de la gráfica
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          for (final r in ChartRange.values)
+                            _PeriodButton(
+                              r.label,
+                              selected: r == range,
+                              onTap: () => setState(() => range = r),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+
+                    // Datos
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Datos', style: t.headlineSmall),
+                          const SizedBox(height: 8),
+                          _DataRow(
+                            'Cierre anterior',
+                            q?.prevClose == null ? '—' : _usd(q!.prevClose!),
+                          ),
+                          if (pts.length >= 2) ...[
+                            _DataRow(
+                              'Máximo del periodo',
+                              _usd(pts.map((e) => e.price).reduce(math.max)),
+                            ),
+                            _DataRow(
+                              'Mínimo del periodo',
+                              _usd(pts.map((e) => e.price).reduce(math.min)),
+                            ),
+                          ],
+                          _DataRow(
+                            'Actualizado',
+                            hhmmss(m.lastUpdate ?? DateTime.now()),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Datos de Yahoo Finance; pueden tener unos minutos '
+                            'de retraso. Solo informativo: no es una '
+                            'recomendación de inversión.',
+                            style: t.bodySmall?.copyWith(color: p.faint),
+                          ),
+                          if (m.errors[symbol] != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                m.errors[symbol]!,
+                                style: t.bodySmall?.copyWith(color: p.down),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Botón ancho
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: SizedBox(
+                        height: 60,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            backgroundColor: inList ? p.surface2 : p.accent,
+                            foregroundColor: inList ? p.text : null,
+                          ),
+                          onPressed: () async {
+                            if (inList) {
+                              await m.removeSymbol(symbol);
+                            } else {
+                              final msg = await m.addSymbol(symbol);
+                              if (msg != null && context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                    .showSnackBar(SnackBar(content: Text(msg)));
+                              }
+                            }
+                          },
+                          icon: Icon(
+                            inList ? Icons.check_rounded : Icons.add_rounded,
+                          ),
+                          label: Text(
+                            inList ? 'En mi lista' : 'Añadir a mi lista',
+                          ),
+                        ),
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 24),
-                q == null
-                    ? const Skeleton(height: 44, width: 200)
-                    : Text(
-                        _usd(q.price),
-                        style: t.displayMedium?.copyWith(fontFeatures: tabular),
-                      ),
-                const SizedBox(height: 16),
-                Segmented(
-                  labels: [for (final r in ChartRange.values) r.label],
-                  index: range.index,
-                  onChanged: (i) =>
-                      setState(() => range = ChartRange.values[i]),
-                ),
-                const SizedBox(height: 16),
-                FutureBuilder<List<PricePoint>>(
-                  future: _chart(range),
-                  builder: (context, snap) {
-                    final pts = snap.data ?? const <PricePoint>[];
-                    // Día: frente al cierre anterior. Los demás: desde el
-                    // inicio del periodo.
-                    final change = range == ChartRange.dia
-                        ? q?.changePct
-                        : (pts.length >= 2 && pts.first.price != 0
-                              ? (pts.last.price / pts.first.price - 1) * 100
-                              : null);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            ChangePill(change),
-                            const SizedBox(width: 8),
-                            if (change != null)
-                              Text(range.changeLabel, style: t.bodySmall),
-                          ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// "Mercado abierto" o "Mercado cerrado. Abre …" (bolsa de Nueva York,
+/// lunes a viernes de 9:30 a. m. a 4:00 p. m.; no tiene en cuenta festivos).
+String marketStatus([DateTime? now]) {
+  final u = (now ?? DateTime.now()).toUtc();
+  // Horario de verano de EE. UU.: del segundo domingo de marzo al primer
+  // domingo de noviembre.
+  DateTime nthSunday(int year, int month, int n) {
+    var d = DateTime.utc(year, month, 1);
+    while (d.weekday != DateTime.sunday) {
+      d = d.add(const Duration(days: 1));
+    }
+    return d.add(Duration(days: 7 * (n - 1)));
+  }
+
+  final dst =
+      !u.isBefore(nthSunday(u.year, 3, 2).add(const Duration(hours: 7))) &&
+      u.isBefore(nthSunday(u.year, 11, 1).add(const Duration(hours: 6)));
+  final ny = u.subtract(Duration(hours: dst ? 4 : 5));
+  final mins = ny.hour * 60 + ny.minute;
+  final weekday = ny.weekday <= 5;
+  if (weekday && mins >= 570 && mins < 960) {
+    return 'Mercado abierto · cierra a las 4:00 p. m. (Nueva York)';
+  }
+  final String day;
+  if (weekday && mins < 570) {
+    day = 'hoy';
+  } else if (ny.weekday == DateTime.friday || ny.weekday == DateTime.saturday) {
+    day = 'el lunes';
+  } else {
+    day = 'mañana';
+  }
+  return 'Mercado cerrado. Abre $day, 9:30 a. m. (Nueva York)';
+}
+
+class _TickerCircle extends StatelessWidget {
+  final String symbol;
+  const _TickerCircle(this.symbol);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final label = symbol.length > 4 ? symbol.substring(0, 4) : symbol;
+    return Container(
+      width: 64,
+      height: 64,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: p.surface2, shape: BoxShape.circle),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: label.length > 3 ? 15 : 18,
+          fontWeight: FontWeight.w700,
+          color: p.text,
+        ),
+      ),
+    );
+  }
+}
+
+class _PeriodButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _PeriodButton(
+    this.label, {
+    required this.selected,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return InkWell(
+      onTap: onTap,
+      customBorder: const StadiumBorder(),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.center,
+        decoration: ShapeDecoration(
+          color: selected ? p.surface2 : Colors.transparent,
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? p.text : p.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DataRow extends StatelessWidget {
+  final String label, value;
+  const _DataRow(this.label, this.value);
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: t.bodyMedium?.copyWith(color: p.muted)),
+          ),
+          Text(value, style: t.titleSmall?.copyWith(fontFeatures: tabular)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Línea sola (sin área, ejes ni grilla), con una línea punteada en la
+/// referencia y etiquetas en pastilla para el máximo, la referencia y el
+/// último precio.
+class _CleanChart extends StatelessWidget {
+  final List<PricePoint> pts;
+  final double? reference;
+  final Color color;
+  final String Function(double) format;
+  final String Function(DateTime, double) tooltip;
+  const _CleanChart(
+    this.pts, {
+    required this.reference,
+    required this.color,
+    required this.format,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final ys = pts.map((e) => e.price).toList();
+    var lo = ys.reduce(math.min), hi = ys.reduce(math.max);
+    if (reference != null) {
+      lo = math.min(lo, reference!);
+      hi = math.max(hi, reference!);
+    }
+    final span = hi == lo ? 1.0 : hi - lo;
+    // Espacio arriba y abajo para las etiquetas.
+    final minY = lo - span * 0.14, maxY = hi + span * 0.16;
+    final maxV = ys.reduce(math.max);
+    final maxI = ys.indexOf(maxV);
+    final n = pts.length;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final h = box.maxHeight, w = box.maxWidth;
+        double y(double v) => h * (maxY - v) / (maxY - minY);
+        Widget pill(String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: ShapeDecoration(
+            color: p.surface2,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: p.text,
+              fontFeatures: tabular,
+            ),
+          ),
+        );
+        double clampTop(double v) => v.clamp(0, h - 24);
+        final maxX = w * maxI / (n - 1);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: LineChart(
+                LineChartData(
+                  minX: 0,
+                  maxX: (n - 1).toDouble(),
+                  minY: minY,
+                  maxY: maxY,
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: const FlTitlesData(show: false),
+                  extraLinesData: ExtraLinesData(
+                    horizontalLines: [
+                      if (reference != null)
+                        HorizontalLine(
+                          y: reference!,
+                          color: p.faint.withValues(alpha: 0.6),
+                          strokeWidth: 1,
+                          dashArray: [2, 4],
                         ),
-                        if (pts.length >= 2) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            dayRange(pts, _usd),
-                            style: t.labelMedium?.copyWith(
+                    ],
+                  ),
+                  lineTouchData: LineTouchData(
+                    touchTooltipData: LineTouchTooltipData(
+                      getTooltipColor: (_) => p.surface2,
+                      getTooltipItems: (spots) => [
+                        for (final s in spots)
+                          LineTooltipItem(
+                            tooltip(pts[s.spotIndex].time, s.y),
+                            TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.text,
                               fontFeatures: tabular,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 220,
-                          child: pts.length >= 2
-                              ? PeriodChart(
-                                  pts,
-                                  format: _usd,
-                                  labelOf: _label,
-                                  tooltipOf: _tooltip,
-                                )
-                              : Center(
-                                  child: snap.hasError
-                                      ? TextButton(
-                                          onPressed: () => setState(
-                                            () => _charts.remove(range),
-                                          ),
-                                          child: const Text(
-                                            'No se pudo cargar la gráfica. Reintentar',
-                                          ),
-                                        )
-                                      : snap.connectionState ==
-                                            ConnectionState.done
-                                      ? Text(
-                                          'Sin datos para este periodo',
-                                          style: t.bodySmall?.copyWith(
-                                            color: p.faint,
-                                          ),
-                                        )
-                                      : const CircularProgressIndicator(),
-                                ),
-                        ),
                       ],
-                    );
-                  },
+                    ),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < n; i++)
+                          FlSpot(i.toDouble(), pts[i].price),
+                      ],
+                      isCurved: n < 60,
+                      curveSmoothness: 0.15,
+                      preventCurveOverShooting: true,
+                      color: color,
+                      barWidth: 2.5,
+                      isStrokeCapRound: true,
+                      isStrokeJoinRound: true,
+                      dotData: const FlDotData(show: false),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                if (q?.prevClose != null)
-                  PCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Stat(
-                            label: 'Cierre anterior',
-                            value: _usd(q!.prevClose!),
-                            valueStyle: t.titleLarge,
-                          ),
-                        ),
-                        Expanded(
-                          child: Stat(
-                            label: 'Actualizado',
-                            value: hhmmss(m.lastUpdate ?? DateTime.now()),
-                            valueStyle: t.titleLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (m.errors[symbol] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      m.errors[symbol]!,
-                      style: t.bodySmall?.copyWith(color: p.down),
-                    ),
-                  ),
-              ],
+                duration: Duration.zero,
+              ),
             ),
-          ),
+            // Máximo (arriba, sobre su punto), si no choca con el último.
+            if (maxI < n * 0.85 || (y(ys.last) - y(maxV)).abs() > 40)
+              Positioned(
+                top: clampTop(y(maxV) - 28),
+                left: (maxX - 30).clamp(8, math.max(8, w - 90)).toDouble(),
+                child: IgnorePointer(child: pill(format(maxV))),
+              ),
+            // Referencia (izquierda, bajo la línea punteada)
+            if (reference != null)
+              Positioned(
+                top: clampTop(y(reference!) + 6),
+                left: 8,
+                child: IgnorePointer(child: pill(format(reference!))),
+              ),
+            // Último precio (derecha, junto al final de la línea)
+            Positioned(
+              top: clampTop(y(ys.last) + 8),
+              right: 8,
+              child: IgnorePointer(child: pill(format(ys.last))),
+            ),
+          ],
         );
       },
     );

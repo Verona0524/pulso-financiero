@@ -290,11 +290,16 @@ class MarketApi {
 }
 
 /// Periodos de la gráfica del detalle de una acción.
+/// 1D = el día (cada 5 minutos, se ve hora a hora), 1S = días de la semana,
+/// 1M = días del mes, 6M = días, 1A = meses, 5A = semanas, Máx = meses.
 enum ChartRange {
-  dia('Día', '1d', '60m', 'hoy'),
-  semana('Semana', '5d', '1d', 'en la semana'),
-  mes('Mes', '1mo', '1d', 'en el mes'),
-  anio('Año', '1y', '1mo', 'en el año');
+  dia('1D', '1d', '5m', 'hoy'),
+  semana('1S', '5d', '1d', 'en la semana'),
+  mes('1M', '1mo', '1d', 'en el mes'),
+  seisMeses('6M', '6mo', '1d', 'en 6 meses'),
+  anio('1A', '1y', '1mo', 'en el año'),
+  cincoAnios('5A', '5y', '1wk', 'en 5 años'),
+  max('Máx', 'max', '1mo', 'desde que cotiza');
 
   final String label, range, interval, changeLabel;
   const ChartRange(this.label, this.range, this.interval, this.changeLabel);

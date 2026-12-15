@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 // Genera capturas de las pantallas con datos de ejemplo.
 // Ejecutar: flutter test test/screens --update-goldens
 import 'dart:io';
@@ -259,6 +260,17 @@ http.Client fakeMarkets() => MockClient((req) async {
                 'regularMarketPrice': base.$1 + w * 0.08,
                 'previousClose': pc,
               },
+              'timestamp': [
+                for (var i = 0; i < 78; i++)
+                  DateTime.utc(
+                        2026,
+                        12,
+                        15,
+                        14,
+                        30,
+                      ).add(Duration(minutes: 5 * i)).millisecondsSinceEpoch ~/
+                      1000,
+              ],
               'indicators': {
                 'quote': [
                   {
@@ -266,7 +278,7 @@ http.Client fakeMarkets() => MockClient((req) async {
                       for (var i = 0; i < 78; i++)
                         pc +
                             (base.$1 - pc) * i / 77 +
-                            base.$1 * 0.004 * ((i * 7) % 9 - 4) / 4,
+                            base.$1 * 0.004 * math.sin(i / 6 + base.$2),
                     ],
                   },
                 ],
@@ -381,11 +393,11 @@ void main() {
     ),
   );
   testWidgets(
-    'accion por mes',
+    'accion dia',
     (t) => shot(
       t,
-      '25_accion_mes',
-      const Size(390, 1000),
+      '25_accion_dia',
+      const Size(390, 1400),
       tab: 1,
       then: () async {
         await t.tap(find.text('Acciones'));
@@ -393,7 +405,27 @@ void main() {
         await t.tap(find.text('AAPL').last);
         await t.pump(const Duration(milliseconds: 500));
         await t.pump(const Duration(milliseconds: 500));
-        await t.tap(find.text('Mes'));
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'accion por mes',
+    (t) => shot(
+      t,
+      '26_accion_mes',
+      const Size(390, 1400),
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('AAPL').last);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text('1M'));
         await t.runAsync(
           () => Future.delayed(const Duration(milliseconds: 50)),
         );

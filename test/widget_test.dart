@@ -303,6 +303,14 @@ void main() {
       final pts = await api.stockChart('AAPL', r);
       expect(pts.map((p) => p.price), [10, 11]); // del más viejo al más nuevo
     }
-    expect(asked, ['1d/60m', '5d/1d', '1mo/1d', '1y/1mo']);
+    expect(asked, [
+      '1d/5m',
+      '5d/1d',
+      '1mo/1d',
+      '6mo/1d',
+      '1y/1mo',
+      '5y/1wk',
+      'max/1mo',
+    ]);
   });
 }
