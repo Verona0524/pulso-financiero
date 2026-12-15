@@ -8,6 +8,7 @@ import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'stock_detail_screen.dart';
 
 class MarketsScreen extends StatefulWidget {
   final MarketState market;
@@ -444,136 +445,6 @@ void openStock(
         ),
       )
       .then((_) => m.openDetail(null));
-}
-
-class StockDetailScreen extends StatelessWidget {
-  final MarketState m;
-  final String symbol;
-  final String? name;
-  const StockDetailScreen({
-    super.key,
-    required this.m,
-    required this.symbol,
-    this.name,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: m,
-      builder: (context, _) {
-        final q = m.quotes[symbol];
-        final t = Theme.of(context).textTheme;
-        final p = context.pal;
-        final inList = m.symbols.contains(symbol);
-        return Scaffold(
-          appBar: AppBar(
-            actions: [
-              TextButton.icon(
-                onPressed: () async {
-                  if (inList) {
-                    await m.removeSymbol(symbol);
-                  } else {
-                    final msg = await m.addSymbol(symbol);
-                    if (msg != null && context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(msg)));
-                    }
-                  }
-                },
-                icon: Icon(inList ? Icons.check_rounded : Icons.add_rounded),
-                label: Text(inList ? 'En mi lista' : 'Agregar a mi lista'),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: ContentWidth(
-            max: 720,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-              children: [
-                Row(
-                  children: [
-                    SymbolBadge(symbol, size: 52),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(symbol, style: t.headlineMedium),
-                          Text(
-                            name ?? stockNames[symbol] ?? 'Acción de EE. UU.',
-                            style: t.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                q == null
-                    ? const Skeleton(height: 44, width: 200)
-                    : Text(
-                        'US\$${fmtNum(q.price)}',
-                        style: t.displayMedium?.copyWith(fontFeatures: tabular),
-                      ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    ChangePill(q?.changePct),
-                    const SizedBox(width: 8),
-                    if (q?.changePct != null) Text('hoy', style: t.bodySmall),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 180,
-                  child: (m.history[symbol]?.length ?? 0) >= 2
-                      ? Sparkline(m.history[symbol]!)
-                      : Center(
-                          child: Text(
-                            'Recolectando datos en vivo…',
-                            style: t.bodySmall?.copyWith(color: p.faint),
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 16),
-                if (q?.prevClose != null)
-                  PCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Stat(
-                            label: 'Cierre anterior',
-                            value: 'US\$${fmtNum(q!.prevClose!)}',
-                            valueStyle: t.titleLarge,
-                          ),
-                        ),
-                        Expanded(
-                          child: Stat(
-                            label: 'Actualizado',
-                            value: hhmmss(m.lastUpdate ?? DateTime.now()),
-                            valueStyle: t.titleLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (m.errors[symbol] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      m.errors[symbol]!,
-                      style: t.bodySmall?.copyWith(color: p.down),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 class StockSearchDelegate extends SearchDelegate<String?> {

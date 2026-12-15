@@ -128,7 +128,7 @@ class MarketState extends ChangeNotifier {
         }
       }),
     ]);
-    lastUpdate = DateTime.now();
+    lastUpdate = api.clock();
     _busy = false;
     notifyListeners();
   }

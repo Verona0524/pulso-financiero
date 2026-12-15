@@ -200,6 +200,42 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
+  // Gráfica por periodo del detalle de una acción (mes: días hábiles).
+  if (req.url.path.startsWith('/v8/finance/chart/') &&
+      req.url.queryParameters['range'] == '1mo') {
+    final days = [
+      for (
+        var d = DateTime.utc(2026, 11, 16);
+        d.isBefore(DateTime.utc(2026, 12, 16));
+        d = d.add(const Duration(days: 1))
+      )
+        if (d.weekday <= 5) d.add(const Duration(hours: 14, minutes: 30)),
+    ];
+    return http.Response(
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'timestamp': [
+                for (final d in days) d.millisecondsSinceEpoch ~/ 1000,
+              ],
+              'indicators': {
+                'quote': [
+                  {
+                    'close': [
+                      for (var i = 0; i < days.length; i++)
+                        236 + i * 0.6 + 3 * ((i * 5) % 7) / 6,
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+      200,
+    );
+  }
   if (req.url.path.startsWith('/v8/finance/chart/') &&
       req.url.queryParameters['interval'] == '5m') {
     final s = req.url.pathSegments.last;
@@ -341,6 +377,27 @@ void main() {
       then: () async {
         await t.tap(find.text('Acciones'));
         await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'accion por mes',
+    (t) => shot(
+      t,
+      '25_accion_mes',
+      const Size(390, 1000),
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('AAPL').last);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text('Mes'));
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 500));
       },
     ),
   );

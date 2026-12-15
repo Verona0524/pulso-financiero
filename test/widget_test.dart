@@ -284,4 +284,25 @@ void main() {
     final cop = await api.hourly('USD-COP');
     expect(cop.map((p) => p.price), [3900.5, 3910.25]);
   });
+
+  test('gráfica de una acción por día, semana, mes y año', () async {
+    final asked = <String>[];
+    final api = MarketApi(
+      MockClient((req) async {
+        asked.add(
+          '${req.url.queryParameters['range']}/${req.url.queryParameters['interval']}',
+        );
+        return http.Response(
+          '{"chart":{"result":[{"timestamp":[1765900000,1765800000],'
+          '"indicators":{"quote":[{"close":[11,10]}]}}]}}',
+          200,
+        );
+      }),
+    );
+    for (final r in ChartRange.values) {
+      final pts = await api.stockChart('AAPL', r);
+      expect(pts.map((p) => p.price), [10, 11]); // del más viejo al más nuevo
+    }
+    expect(asked, ['1d/60m', '5d/1d', '1mo/1d', '1y/1mo']);
+  });
 }
