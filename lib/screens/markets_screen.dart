@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/market_api.dart';
 import '../market_state.dart';
 import '../ui/format.dart';
+import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 
@@ -90,8 +91,10 @@ class _Summary extends StatelessWidget {
           title: 'Dólar en Colombia',
           subtitle: 'USD/COP · mercado',
           value: cop == null ? null : '\$${fmtNum(cop.price)}',
-          change: m.sessionChangePct('USD-COP'),
+          change: m.dayChangePct('USD-COP'),
           history: m.history['USD-COP'],
+          hourly: m.dayChart('USD-COP'),
+          format: fmtCop,
           error: m.errors['FX'],
           footer: trm == null
               ? null
@@ -114,8 +117,10 @@ class _Summary extends StatelessWidget {
           title: 'Bitcoin',
           subtitle: 'BTC/USD',
           value: btc == null ? null : 'US\$${fmtNum(btc.price)}',
-          change: m.sessionChangePct('BTC-USD'),
+          change: m.dayChangePct('BTC-USD'),
           history: m.history['BTC-USD'],
+          hourly: m.dayChart('BTC-USD'),
+          format: fmtUsd,
           error: m.errors['BTC-USD'],
           footer: btc == null || cop == null
               ? null
@@ -126,9 +131,10 @@ class _Summary extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Se actualiza cada 10 segundos con la app abierta. La variación es '
-          'desde que la abriste. Precios de referencia; tu banco o casa de '
-          'cambio pueden usar otros.',
+          'Gráficas por hora de las últimas 24 horas; el último punto es el '
+          'precio en vivo, que se actualiza cada 10 segundos con la app '
+          'abierta. La variación es de 24 horas. Precios de referencia; tu '
+          'banco o casa de cambio pueden usar otros.',
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),
@@ -143,6 +149,8 @@ class _HeroQuote extends StatelessWidget {
   final String? value;
   final double? change;
   final List<double>? history;
+  final List<PricePoint> hourly;
+  final String Function(double) format;
   final String? error;
   final Widget? footer;
   const _HeroQuote({
@@ -150,8 +158,10 @@ class _HeroQuote extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.value,
+    required this.format,
     this.change,
     this.history,
+    this.hourly = const [],
     this.error,
     this.footer,
   });
@@ -178,7 +188,16 @@ class _HeroQuote extends StatelessWidget {
                   ],
                 ),
               ),
-              ChangePill(change),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ChangePill(change),
+                  if (hourly.length >= 2) ...[
+                    const SizedBox(height: 2),
+                    Text('24 h', style: t.labelSmall),
+                  ],
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -193,17 +212,31 @@ class _HeroQuote extends StatelessWidget {
                   ),
                 ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 84,
-            child: (history?.length ?? 0) >= 2
-                ? Sparkline(history!)
-                : Center(
-                    child: Text(
-                      'Recolectando datos en vivo…',
-                      style: t.bodySmall?.copyWith(color: p.faint),
+          if (hourly.length >= 2) ...[
+            Row(
+              children: [
+                Text('Últimas 24 horas, por hora', style: t.labelMedium),
+                const Spacer(),
+                Text(
+                  dayRange(hourly, format),
+                  style: t.labelMedium?.copyWith(fontFeatures: tabular),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(height: 150, child: HourlyChart(hourly, format: format)),
+          ] else
+            SizedBox(
+              height: 84,
+              child: (history?.length ?? 0) >= 2
+                  ? Sparkline(history!)
+                  : Center(
+                      child: Text(
+                        'Recolectando datos en vivo…',
+                        style: t.bodySmall?.copyWith(color: p.faint),
+                      ),
                     ),
-                  ),
-          ),
+            ),
           if (footer != null) ...[
             const SizedBox(height: 12),
             Divider(color: p.border),

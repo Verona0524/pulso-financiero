@@ -236,4 +236,33 @@ void main() {
     expect(parseMoney('1.234.567,5'), 1234567.5);
     expect(parseRate('9,5'), 9.5);
   });
+
+  test('trae el precio por hora de Bitcoin y del dólar', () async {
+    final now = DateTime(2026, 12, 15, 10).millisecondsSinceEpoch ~/ 1000;
+    final api = MarketApi(
+      MockClient((req) async {
+        if (req.url.host == 'api.exchange.coinbase.com') {
+          expect(req.url.queryParameters['granularity'], '3600');
+          return http.Response(
+            '[[$now, 1, 2, 3, 95000, 9], [${now - 3600}, 1, 2, 3, 94000, 9],'
+            ' [${now - 30 * 3600}, 1, 2, 3, 90000, 9]]',
+            200,
+          );
+        }
+        if (req.url.path.endsWith('COP=X')) {
+          return http.Response(
+            '{"chart":{"result":[{"timestamp":[${now - 7200},${now - 3600},$now],'
+            '"indicators":{"quote":[{"close":[3900.5,null,3910.25]}]}}]}}',
+            200,
+          );
+        }
+        return http.Response('', 404);
+      }),
+    );
+    final btc = await api.hourly('BTC-USD');
+    // Más viejo primero y sin lo de hace más de 24 h.
+    expect(btc.map((p) => p.price), [94000, 95000]);
+    final cop = await api.hourly('USD-COP');
+    expect(cop.map((p) => p.price), [3900.5, 3910.25]);
+  });
 }

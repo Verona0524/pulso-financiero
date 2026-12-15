@@ -18,6 +18,13 @@ class Quote {
   });
 }
 
+/// Un precio de cierre en una hora dada (gráficas por hora).
+class PricePoint {
+  final DateTime time;
+  final double price;
+  const PricePoint(this.time, this.price);
+}
+
 class MarketException implements Exception {
   final String message;
   MarketException(this.message);
@@ -31,9 +38,16 @@ class MarketException implements Exception {
 ///  - Finnhub (clave gratuita, 60 llamadas por minuto): acciones de EE. UU.
 ///    https://finnhub.io/docs/api/quote
 ///  - datos.gov.co (sin clave): TRM oficial del día (Superfinanciera).
+///  - Históricos por hora (sin clave): velas de 1 hora de Coinbase Exchange
+///    para Bitcoin y el gráfico de Yahoo Finance para USD/COP.
 class MarketApi {
   final http.Client _client;
-  MarketApi([http.Client? client]) : _client = client ?? http.Client();
+
+  /// Reloj para la hora de las cotizaciones (fijo en las pruebas).
+  final DateTime Function() clock;
+  MarketApi([http.Client? client, DateTime Function()? clock])
+    : _client = client ?? http.Client(),
+      clock = clock ?? DateTime.now;
 
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
     final res = await _client.get(uri).timeout(const Duration(seconds: 8));
@@ -59,7 +73,7 @@ class MarketApi {
       Uri.parse('https://api.coinbase.com/v2/prices/BTC-USD/spot'),
     );
     final amount = double.parse((j['data'] as Map)['amount'] as String);
-    return Quote('BTC-USD', amount, DateTime.now());
+    return Quote('BTC-USD', amount, clock());
   }
 
   /// Todas las monedas frente al dólar en una sola llamada:
@@ -108,6 +122,86 @@ class MarketApi {
       changePct: (j['dp'] as num?)?.toDouble(),
       prevClose: (j['pc'] as num?)?.toDouble(),
     );
+  }
+
+  /// Precio de cada hora en las últimas [hours] horas, del más viejo al más
+  /// nuevo. [key] es 'BTC-USD' o 'USD-COP'.
+  Future<List<PricePoint>> hourly(String key, {int hours = 24}) async {
+    final List<PricePoint> pts;
+    if (key == 'BTC-USD') {
+      try {
+        pts = await _coinbaseCandles('BTC-USD');
+      } catch (_) {
+        return _keepLast(await _yahooHourly('BTC-USD'), hours);
+      }
+    } else if (key == 'USD-COP') {
+      pts = await _yahooHourly('COP=X');
+    } else {
+      throw MarketException('Sin histórico por hora para $key');
+    }
+    return _keepLast(pts, hours);
+  }
+
+  List<PricePoint> _keepLast(List<PricePoint> pts, int hours) {
+    pts.sort((a, b) => a.time.compareTo(b.time));
+    if (pts.isEmpty) return pts;
+    final from = pts.last.time.subtract(Duration(hours: hours));
+    return pts.where((p) => p.time.isAfter(from)).toList();
+  }
+
+  /// https://docs.cdp.coinbase.com/exchange/reference/exchangerestapi_getproductcandles
+  /// Cada vela: [tiempo, mínimo, máximo, apertura, cierre, volumen].
+  Future<List<PricePoint>> _coinbaseCandles(String product) async {
+    final res = await _client
+        .get(
+          Uri.https('api.exchange.coinbase.com', '/products/$product/candles', {
+            'granularity': '3600',
+          }),
+          headers: {'User-Agent': 'PulsoFinanciero/1.0'},
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) {
+      throw MarketException('Coinbase respondió ${res.statusCode}');
+    }
+    final list = jsonDecode(res.body) as List;
+    return [
+      for (final c in list)
+        if (c is List && c.length >= 5)
+          PricePoint(
+            DateTime.fromMillisecondsSinceEpoch((c[0] as num).toInt() * 1000),
+            (c[4] as num).toDouble(),
+          ),
+    ];
+  }
+
+  /// Gráfico de Yahoo Finance con velas de 1 hora de los últimos 2 días.
+  Future<List<PricePoint>> _yahooHourly(String symbol) async {
+    final res = await _client
+        .get(
+          Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$symbol', {
+            'interval': '60m',
+            'range': '2d',
+          }),
+          headers: {'User-Agent': 'Mozilla/5.0'},
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) {
+      throw MarketException('Yahoo Finance respondió ${res.statusCode}');
+    }
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    final r = ((j['chart'] as Map)['result'] as List).first as Map;
+    final ts = (r['timestamp'] as List?) ?? const [];
+    final close =
+        (((r['indicators'] as Map)['quote'] as List).first as Map)['close']
+            as List;
+    return [
+      for (var i = 0; i < ts.length && i < close.length; i++)
+        if (close[i] is num)
+          PricePoint(
+            DateTime.fromMillisecondsSinceEpoch((ts[i] as num).toInt() * 1000),
+            (close[i] as num).toDouble(),
+          ),
+    ];
   }
 
   /// Busca acciones de EE. UU. por nombre o símbolo.

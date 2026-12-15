@@ -139,6 +139,49 @@ int _tick = 0;
 http.Client fakeMarkets() => MockClient((req) async {
   final u = req.url.toString();
   final w = [0, 3, 1, 4, 2, 5, 3, 6, 4, 7, 5, 8][_tick % 12];
+  // Históricos por hora (24 h) con una forma plausible.
+  final now = DateTime.utc(2026, 12, 15, 15).millisecondsSinceEpoch ~/ 1000;
+  if (u.contains('/candles')) {
+    return http.Response(
+      jsonEncode([
+        for (var i = 0; i < 30; i++)
+          [
+            now - i * 3600,
+            0,
+            0,
+            0,
+            94600 - i * 35 + 420 * ((i * 5) % 7) / 6,
+            1,
+          ],
+      ]),
+      200,
+    );
+  }
+  if (u.contains('COP%3DX') || u.contains('COP=X')) {
+    final ts = [for (var i = 47; i >= 0; i--) now - i * 3600];
+    return http.Response(
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'timestamp': ts,
+              'indicators': {
+                'quote': [
+                  {
+                    'close': [
+                      for (var i = 0; i < ts.length; i++)
+                        3512 - i * 0.3 + 6 * ((i * 3) % 5) / 4,
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+      200,
+    );
+  }
   if (u.contains('BTC-USD/spot')) {
     return http.Response(
       '{"data":{"amount":"${(94210.5 + w * 38.2).toStringAsFixed(2)}"}}',
@@ -205,7 +248,9 @@ Future<(AppState, MarketState)> setup(
       OfficialApi(MockClient((_) async => http.Response('', 503))),
     ),
   );
-  final market = MarketState(api: MarketApi(fakeMarkets()));
+  final market = MarketState(
+    api: MarketApi(fakeMarkets(), () => DateTime.utc(2026, 12, 15, 15, 20)),
+  );
   await tester.runAsync(() async {
     await loadFonts();
     await state.init();

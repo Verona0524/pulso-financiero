@@ -116,8 +116,13 @@ class HomeScreen extends StatelessWidget {
                           value: market.quotes['USD-COP'] == null
                               ? null
                               : '\$${fmtNum(market.quotes['USD-COP']!.price)}',
-                          change: market.sessionChangePct('USD-COP'),
-                          history: market.history['USD-COP'],
+                          change: market.dayChangePct('USD-COP'),
+                          history: market.dayChart('USD-COP').length >= 2
+                              ? [
+                                  for (final x in market.dayChart('USD-COP'))
+                                    x.price,
+                                ]
+                              : market.history['USD-COP'],
                           onTap: () => onNavigate(1),
                         ),
                         _TickerCard(
@@ -126,8 +131,13 @@ class HomeScreen extends StatelessWidget {
                           value: market.quotes['BTC-USD'] == null
                               ? null
                               : 'US\$${fmtNum(market.quotes['BTC-USD']!.price, dec: 0)}',
-                          change: market.sessionChangePct('BTC-USD'),
-                          history: market.history['BTC-USD'],
+                          change: market.dayChangePct('BTC-USD'),
+                          history: market.dayChart('BTC-USD').length >= 2
+                              ? [
+                                  for (final x in market.dayChart('BTC-USD'))
+                                    x.price,
+                                ]
+                              : market.history['BTC-USD'],
                           onTap: () => onNavigate(1),
                         ),
                         _TickerCard(
