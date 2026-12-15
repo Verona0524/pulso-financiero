@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../calc/calc_page.dart';
+import '../calc/catalog.dart' show Calc, Cat, allCalcs, fold, searchCalcs;
 import '../data/countries.dart';
 import '../data/periods.dart';
 import '../market_state.dart';
@@ -12,8 +14,9 @@ import '../ui/format.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 
-/// Lista de calculadoras financieras.
-class CalculatorsScreen extends StatelessWidget {
+/// Catálogo de calculadoras: destacadas + motor genérico con buscador,
+/// filtro por país y categorías.
+class CalculatorsScreen extends StatefulWidget {
   final AppState state;
   final MarketState market;
   const CalculatorsScreen({
@@ -23,125 +26,307 @@ class CalculatorsScreen extends StatelessWidget {
   });
 
   @override
+  State<CalculatorsScreen> createState() => _CalculatorsScreenState();
+}
+
+class _CalculatorsScreenState extends State<CalculatorsScreen> {
+  final search = TextEditingController();
+  String? country;
+  Cat? cat;
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  List<(IconData, Color, String, String, Widget Function())> _featured(
+    Palette p,
+  ) => [
+    (
+      Icons.savings_rounded,
+      p.accent,
+      'CDT e interés compuesto',
+      'Cuánto rinde tu dinero, con aportes y retención',
+      () => CdtCalculator(state: widget.state),
+    ),
+    (
+      Icons.account_balance_rounded,
+      p.info,
+      'Crédito y cuota',
+      'Cuota mensual, intereses y tabla de pagos',
+      () => const LoanCalculator(),
+    ),
+    (
+      Icons.currency_exchange_rounded,
+      p.warn,
+      'Conversor de divisas',
+      'Con las tasas en vivo de la pestaña Mercados',
+      () => FxCalculator(market: widget.market),
+    ),
+    (
+      Icons.trending_up_rounded,
+      p.down,
+      'Inflación y poder adquisitivo',
+      'Cuánto vale hoy un monto del pasado',
+      () => InflationCalculator(state: widget.state),
+    ),
+    (
+      Icons.percent_rounded,
+      p.accent,
+      'Conversor de tasas',
+      'E.A., nominal mes vencido y mensual',
+      () => const RateConverter(),
+    ),
+    (
+      Icons.flag_rounded,
+      p.info,
+      'Meta de ahorro',
+      'Cuánto ahorrar cada mes para llegar a tu meta',
+      () => const SavingsGoalCalculator(),
+    ),
+  ];
+
+  void _open(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
-    final items = <(IconData, Color, String, String, Widget Function())>[
-      (
-        Icons.savings_rounded,
-        p.accent,
-        'CDT e interés compuesto',
-        'Cuánto rinde tu dinero, con aportes y retención',
-        () => CdtCalculator(state: state),
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final q = search.text.trim();
+    final featured = [
+      for (final f in _featured(p))
+        if (q.isEmpty || fold('${f.$3} ${f.$4}').contains(fold(q))) f,
+    ];
+    final results = searchCalcs(q, country: country, cat: cat);
+    final total = allCalcs.length + 6;
+    final showFeatured = cat == null && featured.isNotEmpty;
+
+    // Agrupa por categoría, en el orden del enum.
+    // Con búsqueda, una sola lista por relevancia.
+    final groups = <String, List<Calc>>{};
+    if (q.isNotEmpty) {
+      if (results.isNotEmpty) groups['Resultados'] = results;
+    } else {
+      for (final c in Cat.values) {
+        final l = results.where((r) => r.cat == c).toList();
+        if (l.isNotEmpty) groups[c.label] = l;
+      }
+    }
+    final perCat = {
+      for (final c in Cat.values)
+        c: searchCalcs('', country: country, cat: c).length,
+    };
+
+    final items = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Calculadoras', style: t.headlineLarge),
+            const SizedBox(height: 4),
+            Text(
+              '$total calculadoras financieras para 7 países',
+              style: t.bodySmall,
+            ),
+          ],
+        ),
       ),
-      (
-        Icons.account_balance_rounded,
-        p.info,
-        'Crédito y cuota',
-        'Cuota mensual, intereses y tabla de pagos',
-        () => const LoanCalculator(),
+      TextField(
+        controller: search,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          hintText: 'Buscar: hipoteca, CDT, prima, ISR, IVA…',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: q.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => setState(search.clear),
+                ),
+          isDense: true,
+        ),
       ),
-      (
-        Icons.currency_exchange_rounded,
-        p.warn,
-        'Conversor de divisas',
-        'Con las tasas en vivo de la pestaña Mercados',
-        () => FxCalculator(market: market),
+      const SizedBox(height: 12),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Pill(
+                label: 'Todos los países',
+                selected: country == null,
+                onTap: () => setState(() => country = null),
+              ),
+            ),
+            for (final c in countries)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Pill(
+                  label: '${c.flag} ${c.name}',
+                  selected: country == c.code,
+                  onTap: () => setState(() => country = c.code),
+                ),
+              ),
+          ],
+        ),
       ),
-      (
-        Icons.trending_up_rounded,
-        p.down,
-        'Inflación y poder adquisitivo',
-        'Cuánto vale hoy un monto del pasado',
-        () => InflationCalculator(state: state),
+      const SizedBox(height: 8),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Pill(
+                label: 'Todas',
+                selected: cat == null,
+                onTap: () => setState(() => cat = null),
+              ),
+            ),
+            for (final c in Cat.values)
+              if (perCat[c]! > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Pill(
+                    label: '${c.label} · ${perCat[c]}',
+                    selected: cat == c,
+                    onTap: () => setState(() => cat = cat == c ? null : c),
+                  ),
+                ),
+          ],
+        ),
       ),
-      (
-        Icons.percent_rounded,
-        p.accent,
-        'Conversor de tasas',
-        'E.A., nominal mes vencido y mensual',
-        () => const RateConverter(),
-      ),
-      (
-        Icons.flag_rounded,
-        p.info,
-        'Meta de ahorro',
-        'Cuánto ahorrar cada mes para llegar a tu meta',
-        () => const SavingsGoalCalculator(),
+      const SizedBox(height: 16),
+      if (showFeatured) ...[
+        _sectionTitle(t, 'Destacadas'),
+        GridView.count(
+          crossAxisCount: wide ? 3 : 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: wide ? 1.7 : 1.15,
+          children: [
+            for (final it in featured)
+              PCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => _open(it.$5()),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: it.$2.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(it.$1, color: it.$2, size: 20),
+                    ),
+                    const Spacer(),
+                    Text(it.$3, style: t.titleSmall, maxLines: 2),
+                    const SizedBox(height: 2),
+                    Text(
+                      it.$4,
+                      style: t.bodySmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 20),
+      ],
+      if (results.isEmpty && featured.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: Text(
+            'No hay calculadoras para "$q". Prueba con otra palabra.',
+            style: t.bodyMedium,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      for (final g in groups.entries) ...[
+        _sectionTitle(t, '${g.key} · ${g.value.length}'),
+        PCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < g.value.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: p.border),
+                _row(t, p, g.value[i]),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+      Text(
+        'Resultados de referencia. No son asesoría financiera: confirma '
+        'las condiciones exactas con tu banco o tu contador.',
+        style: t.bodySmall?.copyWith(color: p.faint),
+        textAlign: TextAlign.center,
       ),
     ];
-    final wide = MediaQuery.sizeOf(context).width >= 700;
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: ContentWidth(
           max: 900,
-          child: ListView(
+          child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Calculadoras', style: t.headlineLarge),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Herramientas para tomar decisiones con tu dinero',
-                      style: t.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              GridView.count(
-                crossAxisCount: wide ? 3 : 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: wide ? 1.5 : 1.08,
+            itemCount: items.length,
+            itemBuilder: (_, i) => items[i],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(TextTheme t, String s) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+    child: Text(s.toUpperCase(), style: t.labelSmall),
+  );
+
+  Widget _row(TextTheme t, Palette p, Calc c) {
+    final flags = [
+      for (final k in c.countries)
+        countries.firstWhere((x) => x.code == k).flag,
+    ].join(' ');
+    return InkWell(
+      onTap: () => _open(CalcPage(calc: c, country: country)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final it in items)
-                    PCard(
-                      padding: const EdgeInsets.all(16),
-                      onTap: () =>
-                          Navigator.of(context)
-                              .push(MaterialPageRoute(builder: (_) => it.$5())),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: it.$2.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(it.$1, color: it.$2, size: 22),
-                          ),
-                          const Spacer(),
-                          Text(it.$3, style: t.titleSmall, maxLines: 2),
-                          const SizedBox(height: 4),
-                          Text(
-                            it.$4,
-                            style: t.bodySmall,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
+                  Text(
+                    flags.isEmpty ? c.title : '$flags  ${c.title}',
+                    style: t.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    c.subtitle,
+                    style: t.bodySmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Text(
-                'Resultados de referencia. No son asesoría financiera: confirma '
-                'las condiciones exactas con tu banco.',
-                style: t.bodySmall?.copyWith(color: p.faint),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: p.faint),
+          ],
         ),
       ),
     );

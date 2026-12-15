@@ -115,7 +115,7 @@ class _ShellState extends State<Shell> {
           ('Mercados', Icons.show_chart_rounded, Icons.show_chart_rounded),
           ('Países', Icons.public_outlined, Icons.public_rounded),
           ('Calendario', Icons.event_outlined, Icons.event_rounded),
-          ('Calcular', Icons.calculate_outlined, Icons.calculate_rounded),
+          ('Calculadoras', Icons.calculate_outlined, Icons.calculate_rounded),
           ('Newsletter', Icons.newspaper_outlined, Icons.newspaper_rounded),
           (
             'Alertas',
@@ -181,10 +181,17 @@ class _ShellState extends State<Shell> {
               onDestinationSelected: go,
               destinations: [
                 for (var i = 0; i < dests.length; i++)
-                  NavigationDestination(
-                    icon: icon(i, dests[i].$2),
-                    selectedIcon: icon(i, dests[i].$3),
-                    label: dests[i].$1,
+                  // Etiqueta en una sola línea ("Calculadoras"): en teléfono
+                  // solo se ve la activa y puede usar el espacio de al lado.
+                  DefaultTextStyle.merge(
+                    softWrap: false,
+                    overflow: TextOverflow.visible,
+                    textAlign: TextAlign.center,
+                    child: NavigationDestination(
+                      icon: icon(i, dests[i].$2),
+                      selectedIcon: icon(i, dests[i].$3),
+                      label: dests[i].$1,
+                    ),
                   ),
               ],
             ),
