@@ -577,6 +577,59 @@ void main() {
       ),
     );
   }
+  Future<void> buscar(WidgetTester t, String q) async {
+    await t.enterText(find.byType(TextField).first, q);
+    await t.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> abrir(WidgetTester t, String q, String title) async {
+    await buscar(t, q);
+    await t.tap(find.textContaining(title).first);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets(
+    'calc buscar',
+    (t) => shot(
+      t,
+      '27_calc_buscar',
+      phone,
+      tab: 4,
+      then: () => buscar(t, 'renta'),
+    ),
+  );
+  testWidgets(
+    'calc salario neto',
+    (t) => shot(
+      t,
+      '29_calc_salario_neto_co',
+      const Size(390, 1250),
+      tab: 4,
+      then: () => abrir(t, 'salario neto', 'Salario neto en Colombia'),
+    ),
+  );
+  testWidgets(
+    'calc hipoteca',
+    (t) => shot(
+      t,
+      '30_calc_hipoteca',
+      const Size(390, 1250),
+      tab: 4,
+      then: () => abrir(t, 'hipotecario', 'Crédito hipotecario'),
+    ),
+  );
+  testWidgets('calc mac', (t) => shot(t, '31_calc_mac', mac, tab: 4));
+  testWidgets(
+    'calc mac detalle',
+    (t) => shot(
+      t,
+      '32_calc_mac_vpn',
+      mac,
+      tab: 4,
+      then: () => abrir(t, 'vpn', 'Valor presente neto'),
+    ),
+  );
   testWidgets(
     'inicio claro',
     (t) => shot(t, '09_inicio_claro', phone, mode: ThemeMode.light),
