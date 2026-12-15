@@ -112,7 +112,7 @@ class SettingsScreen extends StatelessWidget {
                           title: Text('Fuentes', style: t.titleSmall),
                           subtitle: Text(
                             'BIS (inflación y tasas), Coinbase (Bitcoin y divisas), '
-                            'Finnhub (acciones) y datos.gov.co (TRM). Información '
+                            'Yahoo Finance (acciones) y datos.gov.co (TRM). Información '
                             'solo informativa; no es asesoría financiera.',
                             style: t.bodySmall,
                           ),

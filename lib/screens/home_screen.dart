@@ -238,7 +238,7 @@ class HomeScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Datos oficiales vía BIS, Coinbase, Finnhub y datos.gov.co. '
+                    'Datos oficiales vía BIS, Coinbase, Yahoo Finance y datos.gov.co. '
                     'Solo informativo, no es asesoría financiera.',
                     style: t.bodySmall?.copyWith(color: p.faint),
                     textAlign: TextAlign.center,

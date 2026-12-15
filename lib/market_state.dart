@@ -22,9 +22,9 @@ const stockNames = {
   'AVAL': 'Grupo Aval (ADR)',
 };
 
-/// Con el plan gratuito de Finnhub (60 llamadas/min) y una consulta por
-/// acción cada 10 s, caben 8 acciones en la lista y 1 abierta en detalle.
-const maxStocks = 8;
+/// Acciones en la lista en vivo (una consulta por acción cada 10 s). La
+/// fuente no pide clave, pero conviene no saturarla.
+const maxStocks = 20;
 
 class MarketState extends ChangeNotifier {
   final MarketApi api;
@@ -32,7 +32,6 @@ class MarketState extends ChangeNotifier {
   MarketState({MarketApi? api, this.interval = const Duration(seconds: 10)})
     : api = api ?? MarketApi();
 
-  String apiKey = '';
   List<String> symbols = List.of(defaultStocks);
   final Map<String, Quote> quotes = {};
   final Map<String, List<double>> history = {}; // Últimos ticks (gráfico)
@@ -51,7 +50,6 @@ class MarketState extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    apiKey = prefs.getString('finnhubKey') ?? '';
     symbols = prefs.getStringList('stocks') ?? symbols;
     notifyListeners();
   }
@@ -84,9 +82,7 @@ class MarketState extends ChangeNotifier {
         if (fxStart.isEmpty) fxStart = Map.of(r);
         return Quote('USD-COP', r['COP'] ?? 0, api.clock());
       },
-      if (apiKey.isNotEmpty)
-        for (final s in {...symbols, ?detailSymbol})
-          s: () => api.stock(s, apiKey),
+      for (final s in {...symbols, ?detailSymbol}) s: () => api.stock(s),
     };
     // La TRM oficial cambia una vez al día: basta con pedirla cada 10 min.
     final now = DateTime.now();
@@ -173,19 +169,12 @@ class MarketState extends ChangeNotifier {
     return (q.price / s - 1) * 100;
   }
 
-  Future<void> setApiKey(String key) async {
-    apiKey = key.trim();
-    (await SharedPreferences.getInstance()).setString('finnhubKey', apiKey);
-    notifyListeners();
-    tick();
-  }
-
   Future<String?> addSymbol(String raw) async {
     final s = raw.trim().toUpperCase();
     if (s.isEmpty) return null;
     if (symbols.contains(s)) return '$s ya está en la lista';
     if (symbols.length >= maxStocks) {
-      return 'Máximo $maxStocks acciones con el plan gratuito';
+      return 'Máximo $maxStocks acciones en la lista';
     }
     symbols.add(s);
     await _saveSymbols();

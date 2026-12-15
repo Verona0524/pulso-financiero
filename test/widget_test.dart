@@ -74,9 +74,20 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
-  if (u.contains('/quote')) {
+  if (req.url.path == '/v8/finance/chart/AAPL') {
     return http.Response(
-      '{"c":200.5,"d":1.5,"dp":0.75,"pc":199,"t":1765400000}',
+      '{"chart":{"result":[{"meta":{"regularMarketPrice":200.5,'
+      '"chartPreviousClose":180,"regularMarketTime":1765400000},'
+      '"indicators":{"quote":[{"close":[195,199,null,200.5]}]}}]}}',
+      200,
+    );
+  }
+  if (req.url.path == '/v1/finance/search') {
+    return http.Response(
+      '{"quotes":[{"symbol":"AAPL","longname":"Apple Inc.","quoteType":"EQUITY"},'
+      '{"symbol":"AAPL.BA","shortname":"Apple BA","quoteType":"EQUITY"},'
+      '{"symbol":"APLE","shortname":"Apple Hospitality","quoteType":"EQUITY"},'
+      '{"symbol":"AAPL250117C","shortname":"x","quoteType":"OPTION"}]}',
       200,
     );
   }
@@ -85,8 +96,8 @@ http.Client fakeMarkets() => MockClient((req) async {
 
 void main() {
   test('mercados: BTC, USD/COP, TRM, forex y acciones', () async {
+    // Las acciones funcionan sin que el usuario escriba ninguna clave.
     SharedPreferences.setMockInitialValues({
-      'finnhubKey': 'demo',
       'stocks': ['AAPL'],
     });
     final m = MarketState(api: MarketApi(fakeMarkets()));
@@ -95,7 +106,13 @@ void main() {
     expect(m.quotes['BTC-USD']!.price, 95000.50);
     expect(m.quotes['USD-COP']!.price, 3900.25);
     expect(m.quotes['TRM']!.price, 3910.10);
-    expect(m.quotes['AAPL']!.changePct, 0.75);
+    expect(m.quotes['AAPL']!.price, 200.5);
+    // Frente al cierre del día hábil anterior (199), no al del rango.
+    expect(m.quotes['AAPL']!.prevClose, 199);
+    expect(m.quotes['AAPL']!.changePct, closeTo(0.7538, 1e-4));
+    final found = await m.api.searchStocks('apple');
+    expect(found.map((r) => r.symbol), ['AAPL', 'APLE']);
+    expect(found.first.name, 'Apple Inc.');
     expect(fxPairs.first.priceFrom(m.fxRates), closeTo(1 / 0.9, 1e-9));
     expect(m.errors, isEmpty);
   });
@@ -158,7 +175,8 @@ void main() {
     await tester.tap(find.text('Acciones'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Activa las acciones en vivo'), findsOneWidget);
+    expect(find.text('Buscar cualquier acción de EE. UU.'), findsOneWidget);
+    expect(find.textContaining('Clave'), findsNothing);
     market.stop();
     await tester.pumpWidget(const SizedBox());
   });

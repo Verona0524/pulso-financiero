@@ -35,8 +35,8 @@ class MarketException implements Exception {
 /// Fuentes de precios en vivo.
 ///  - Coinbase (sin clave): Bitcoin en USD y tasa USD/COP de referencia.
 ///    https://docs.cdp.coinbase.com/coinbase-app/track-apis/prices
-///  - Finnhub (clave gratuita, 60 llamadas por minuto): acciones de EE. UU.
-///    https://finnhub.io/docs/api/quote
+///  - Yahoo Finance (sin clave): acciones de EE. UU. y buscador. No es una
+///    API oficial: puede limitar consultas o cambiar sin aviso.
 ///  - datos.gov.co (sin clave): TRM oficial del día (Superfinanciera).
 ///  - Históricos por hora (sin clave): velas de 1 hora de Coinbase Exchange
 ///    para Bitcoin y el gráfico de Yahoo Finance para USD/COP.
@@ -103,24 +103,56 @@ class MarketApi {
     return Quote('TRM', valor, desde);
   }
 
-  Future<Quote> stock(String symbol, String apiKey) async {
-    final j = await _getJson(
-      Uri.https('finnhub.io', '/api/v1/quote', {
-        'symbol': symbol,
-        'token': apiKey,
-      }),
-    );
-    final c = (j['c'] as num?)?.toDouble() ?? 0;
+  /// Cotización de una acción, sin clave (Yahoo Finance).
+  /// Precio actual, cierre anterior y variación del día.
+  Future<Quote> stock(String symbol) async {
+    final res = await _client
+        .get(
+          Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$symbol', {
+            'interval': '1d',
+            'range': '5d',
+          }),
+          headers: {'User-Agent': 'Mozilla/5.0'},
+        )
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode == 404) {
+      throw MarketException('No existe la acción $symbol');
+    }
+    if (res.statusCode == 429) {
+      throw MarketException('Demasiadas consultas; reintentando');
+    }
+    if (res.statusCode != 200) {
+      throw MarketException('Yahoo Finance respondió ${res.statusCode}');
+    }
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    final result = (j['chart'] as Map)['result'] as List?;
+    if (result == null || result.isEmpty) {
+      throw MarketException('Sin cotización para $symbol');
+    }
+    final meta = (result.first as Map)['meta'] as Map;
+    final c = (meta['regularMarketPrice'] as num?)?.toDouble() ?? 0;
     if (c == 0) throw MarketException('Sin cotización para $symbol');
-    final t = (j['t'] as num?)?.toInt();
+    // Cierre del día hábil anterior: el penúltimo cierre diario.
+    final closes =
+        ((((result.first as Map)['indicators'] as Map?)?['quote'] as List?)
+                    ?.firstOrNull
+                as Map?)?['close']
+            as List?;
+    final valid = [
+      for (final x in closes ?? const [])
+        if (x is num) x.toDouble(),
+    ];
+    final pc =
+        (meta['previousClose'] as num?)?.toDouble() ??
+        (valid.length >= 2 ? valid[valid.length - 2] : null) ??
+        (meta['chartPreviousClose'] as num?)?.toDouble();
+    final t = (meta['regularMarketTime'] as num?)?.toInt();
     return Quote(
       symbol,
       c,
-      t == null || t == 0
-          ? DateTime.now()
-          : DateTime.fromMillisecondsSinceEpoch(t * 1000),
-      changePct: (j['dp'] as num?)?.toDouble(),
-      prevClose: (j['pc'] as num?)?.toDouble(),
+      t == null ? clock() : DateTime.fromMillisecondsSinceEpoch(t * 1000),
+      changePct: pc == null || pc == 0 ? null : (c / pc - 1) * 100,
+      prevClose: pc,
     );
   }
 
@@ -204,24 +236,33 @@ class MarketApi {
     ];
   }
 
-  /// Busca acciones de EE. UU. por nombre o símbolo.
-  Future<List<StockMatch>> searchStocks(String query, String apiKey) async {
-    final j = await _getJson(
-      Uri.https('finnhub.io', '/api/v1/search', {
-        'q': query,
-        'exchange': 'US',
-        'token': apiKey,
-      }),
-    );
-    final list = (j['result'] as List?) ?? const [];
+  /// Busca acciones de EE. UU. por nombre o símbolo, sin clave.
+  Future<List<StockMatch>> searchStocks(String query) async {
+    final res = await _client
+        .get(
+          Uri.https('query1.finance.yahoo.com', '/v1/finance/search', {
+            'q': query,
+            'quotesCount': '15',
+            'newsCount': '0',
+          }),
+          headers: {'User-Agent': 'Mozilla/5.0'},
+        )
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) {
+      throw MarketException('Yahoo Finance respondió ${res.statusCode}');
+    }
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (j['quotes'] as List?) ?? const [];
+    const types = {'EQUITY': 'Acción', 'ETF': 'ETF'};
     return [
-      for (final r in list.cast<Map<String, dynamic>>())
+      for (final r in list.whereType<Map>())
         if ((r['symbol'] as String? ?? '').isNotEmpty &&
-            !(r['symbol'] as String).contains('.'))
+            !(r['symbol'] as String).contains('.') &&
+            types.containsKey(r['quoteType']))
           StockMatch(
             r['symbol'] as String,
-            (r['description'] as String? ?? '').trim(),
-            r['type'] as String? ?? '',
+            ((r['longname'] ?? r['shortname'] ?? '') as String).trim(),
+            types[r['quoteType']]!,
           ),
     ];
   }

@@ -200,8 +200,9 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
-  if (u.contains('/quote')) {
-    final s = req.url.queryParameters['symbol']!;
+  if (req.url.path.startsWith('/v8/finance/chart/') &&
+      req.url.queryParameters['interval'] == '1d') {
+    final s = req.url.pathSegments.last;
     final base =
         {
           'AAPL': (248.3, 1.12),
@@ -212,8 +213,20 @@ http.Client fakeMarkets() => MockClient((req) async {
           'EC': (11.42, 0.71),
         }[s] ??
         (100.0, 0.0);
+    final pc = base.$1 / (1 + base.$2 / 100);
     return http.Response(
-      '{"c":${base.$1 + w * 0.08},"dp":${base.$2},"pc":${base.$1 / (1 + base.$2 / 100)},"t":0}',
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'meta': {
+                'regularMarketPrice': base.$1 + w * 0.08,
+                'previousClose': pc,
+              },
+            },
+          ],
+        },
+      }),
       200,
     );
   }
@@ -237,11 +250,8 @@ Future<NewsletterState> newsletter() async {
   return s;
 }
 
-Future<(AppState, MarketState)> setup(
-  WidgetTester tester, {
-  bool key = true,
-}) async {
-  SharedPreferences.setMockInitialValues({if (key) 'finnhubKey': 'demo'});
+Future<(AppState, MarketState)> setup(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({});
   final state = AppState(
     DataRepository(
       BisApi(fakeBis()),

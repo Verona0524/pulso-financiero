@@ -264,7 +264,6 @@ class _Stocks extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
-    if (m.apiKey.isEmpty) return _KeyPrompt(m);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
@@ -339,7 +338,7 @@ class _Stocks extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           'Desliza a la izquierda para quitar una acción. Variación del día frente '
-          'al cierre anterior. Datos de Finnhub.',
+          'al cierre anterior. Datos de Yahoo Finance; pueden tener unos minutos de retraso.',
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),
@@ -621,7 +620,7 @@ class StockSearchDelegate extends SearchDelegate<String?> {
     final q = query.trim();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       m.api
-          .searchStocks(q, m.apiKey)
+          .searchStocks(q)
           .then(completer.complete, onError: completer.completeError);
     });
     final t = Theme.of(context).textTheme;
@@ -651,65 +650,6 @@ class StockSearchDelegate extends SearchDelegate<String?> {
           ],
         );
       },
-    );
-  }
-}
-
-class _KeyPrompt extends StatefulWidget {
-  final MarketState m;
-  const _KeyPrompt(this.m);
-  @override
-  State<_KeyPrompt> createState() => _KeyPromptState();
-}
-
-class _KeyPromptState extends State<_KeyPrompt> {
-  final _ctrl = TextEditingController();
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final p = context.pal;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: [
-        PCard(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: p.accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Icon(Icons.key_rounded, color: p.accent),
-              ),
-              const SizedBox(height: 16),
-              Text('Activa las acciones en vivo', style: t.titleLarge),
-              const SizedBox(height: 8),
-              Text(
-                'Crea una clave gratuita en finnhub.io ("Get free API key") y '
-                'pégala aquí. Se guarda solo en este dispositivo.',
-                style: t.bodyMedium?.copyWith(color: p.muted),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: _ctrl,
-                decoration: const InputDecoration(hintText: 'Clave de Finnhub'),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => widget.m.setApiKey(_ctrl.text),
-                  child: const Text('Guardar'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

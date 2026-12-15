@@ -9,7 +9,7 @@ Países de la v1: Colombia, Estados Unidos, zona euro, México, Brasil, Chile y 
 - **Inicio:** país favorito, dólar y Bitcoin en vivo y lista de los últimos datos publicados. Ajustes en el ícono ⚙️.
 - **Mercados** (se actualiza cada 10 segundos mientras la app está abierta):
   - Resumen: Bitcoin (BTC/USD), dólar en Colombia (USD/COP), TRM oficial y Bitcoin en pesos.
-  - Acciones EE. UU.: buscador de cualquier acción y una lista de hasta 8 en vivo (por defecto Apple, Microsoft, Nvidia, Amazon, Tesla y Ecopetrol).
+  - Acciones EE. UU.: buscador de cualquier acción y una lista de hasta 20 en vivo, sin clave (por defecto Apple, Microsoft, Nvidia, Amazon, Tesla y Ecopetrol).
   - Forex: EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, USD/CNY y pares de América Latina.
 - **Países:** ficha por país con inflación anual y mensual, tasa vigente, gráficos de 3 años y próxima reunión.
 - **Calendario:** fechas oficiales de decisiones de tasas (Fed, BCE y Banco de la República por ahora).
@@ -29,7 +29,8 @@ Países de la v1: Colombia, Estados Unidos, zona euro, México, Brasil, Chile y 
   - `WS_LONG_CPI`: IPC (variación anual y el índice para calcular la mensual).
 - Precios en vivo:
   - Coinbase (sin clave): Bitcoin y tasas de cambio de referencia para forex y USD/COP.
-  - Finnhub (clave gratuita en finnhub.io, 60 consultas por minuto): acciones de EE. UU. La clave se escribe en la app y se guarda solo en el dispositivo.
+  - Yahoo Finance (sin clave): acciones de EE. UU., buscador e históricos por hora de USD/COP. No es una API oficial: puede limitar consultas o cambiar sin aviso.
+  - Coinbase Exchange (sin clave): velas de 1 hora de Bitcoin.
   - datos.gov.co (sin clave): TRM oficial de la Superintendencia Financiera.
 - Los datos se guardan en el dispositivo y se actualizan cada 6 horas o al deslizar hacia abajo.
 - Fechas del calendario: `lib/data/calendar_data.dart` (fuentes oficiales anotadas en el archivo).
@@ -48,7 +49,7 @@ Países de la v1: Colombia, Estados Unidos, zona euro, México, Brasil, Chile y 
 
 ## Pendiente
 - Newsletter: definir dónde se aloja el feed público y qué servicio de correo maneja las suscripciones; que `newsletter.ts` genere el JSON.
-- Ver todas las acciones de EE. UU. a la vez en vivo requiere un plan de datos de pago (el gratuito permite ~8 en vivo).
+- Para producción con muchos usuarios, conviene un proveedor de datos con licencia (o un servidor propio que cachee) en lugar de Yahoo Finance.
 - Notificaciones push reales (requiere un backend con Firebase Cloud Messaging).
 - Calendario de Banxico, Copom (Brasil), BCCh y BCRP, y fechas de publicación del IPC.
 - Ícono y nombre definitivos, y cuentas de Apple Developer y Google Play para publicar.
