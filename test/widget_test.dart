@@ -77,7 +77,7 @@ http.Client fakeMarkets() => MockClient((req) async {
   if (req.url.path == '/v8/finance/chart/AAPL') {
     return http.Response(
       '{"chart":{"result":[{"meta":{"regularMarketPrice":200.5,'
-      '"chartPreviousClose":180,"regularMarketTime":1765400000},'
+      '"chartPreviousClose":199,"regularMarketTime":1765400000},'
       '"indicators":{"quote":[{"close":[195,199,null,200.5]}]}}]}}',
       200,
     );
@@ -107,8 +107,9 @@ void main() {
     expect(m.quotes['USD-COP']!.price, 3900.25);
     expect(m.quotes['TRM']!.price, 3910.10);
     expect(m.quotes['AAPL']!.price, 200.5);
-    // Frente al cierre del día hábil anterior (199), no al del rango.
     expect(m.quotes['AAPL']!.prevClose, 199);
+    // La mini-gráfica es el día completo, sin los huecos (null).
+    expect(m.history['AAPL'], [195, 199, 200.5, 200.5]);
     expect(m.quotes['AAPL']!.changePct, closeTo(0.7538, 1e-4));
     final found = await m.api.searchStocks('apple');
     expect(found.map((r) => r.symbol), ['AAPL', 'APLE']);

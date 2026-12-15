@@ -114,9 +114,14 @@ class MarketState extends ChangeNotifier {
           if (e.key == 'FX') errors.remove('FX');
           quotes[key] = q;
           sessionStart.putIfAbsent(key, () => q.price);
-          final h = history.putIfAbsent(key, () => []);
-          h.add(q.price);
-          if (h.length > 60) h.removeAt(0); // ~10 minutos de historia
+          if (q.intraday.length >= 2) {
+            // Acciones: la gráfica es el día completo (cada 5 minutos).
+            history[key] = [...q.intraday, q.price];
+          } else {
+            final h = history.putIfAbsent(key, () => []);
+            h.add(q.price);
+            if (h.length > 60) h.removeAt(0); // ~10 minutos de historia
+          }
           errors.remove(e.key);
         } catch (err) {
           errors[e.key] = err.toString();

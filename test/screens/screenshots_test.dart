@@ -201,7 +201,7 @@ http.Client fakeMarkets() => MockClient((req) async {
     );
   }
   if (req.url.path.startsWith('/v8/finance/chart/') &&
-      req.url.queryParameters['interval'] == '1d') {
+      req.url.queryParameters['interval'] == '5m') {
     final s = req.url.pathSegments.last;
     final base =
         {
@@ -222,6 +222,18 @@ http.Client fakeMarkets() => MockClient((req) async {
               'meta': {
                 'regularMarketPrice': base.$1 + w * 0.08,
                 'previousClose': pc,
+              },
+              'indicators': {
+                'quote': [
+                  {
+                    'close': [
+                      for (var i = 0; i < 78; i++)
+                        pc +
+                            (base.$1 - pc) * i / 77 +
+                            base.$1 * 0.004 * ((i * 7) % 9 - 4) / 4,
+                    ],
+                  },
+                ],
               },
             },
           ],

@@ -9,12 +9,17 @@ class Quote {
   final double? changePct; // Variación % del día (si la fuente la da)
   final double? prevClose;
   final DateTime time;
+
+  /// Precios del día (cada 5 minutos) para la mini-gráfica, si la fuente
+  /// los da.
+  final List<double> intraday;
   const Quote(
     this.symbol,
     this.price,
     this.time, {
     this.changePct,
     this.prevClose,
+    this.intraday = const [],
   });
 }
 
@@ -109,8 +114,8 @@ class MarketApi {
     final res = await _client
         .get(
           Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$symbol', {
-            'interval': '1d',
-            'range': '5d',
+            'interval': '5m',
+            'range': '1d',
           }),
           headers: {'User-Agent': 'Mozilla/5.0'},
         )
@@ -132,7 +137,7 @@ class MarketApi {
     final meta = (result.first as Map)['meta'] as Map;
     final c = (meta['regularMarketPrice'] as num?)?.toDouble() ?? 0;
     if (c == 0) throw MarketException('Sin cotización para $symbol');
-    // Cierre del día hábil anterior: el penúltimo cierre diario.
+    // Precios del día cada 5 minutos (mini-gráfica).
     final closes =
         ((((result.first as Map)['indicators'] as Map?)?['quote'] as List?)
                     ?.firstOrNull
@@ -142,9 +147,9 @@ class MarketApi {
       for (final x in closes ?? const [])
         if (x is num) x.toDouble(),
     ];
+    // Con range=1d, chartPreviousClose es el cierre del día hábil anterior.
     final pc =
         (meta['previousClose'] as num?)?.toDouble() ??
-        (valid.length >= 2 ? valid[valid.length - 2] : null) ??
         (meta['chartPreviousClose'] as num?)?.toDouble();
     final t = (meta['regularMarketTime'] as num?)?.toInt();
     return Quote(
@@ -153,6 +158,7 @@ class MarketApi {
       t == null ? clock() : DateTime.fromMillisecondsSinceEpoch(t * 1000),
       changePct: pc == null || pc == 0 ? null : (c / pc - 1) * 100,
       prevClose: pc,
+      intraday: valid,
     );
   }
 
@@ -207,12 +213,27 @@ class MarketApi {
   }
 
   /// Gráfico de Yahoo Finance con velas de 1 hora de los últimos 2 días.
-  Future<List<PricePoint>> _yahooHourly(String symbol) async {
+  Future<List<PricePoint>> _yahooHourly(String symbol) =>
+      _yahooChart(symbol, interval: '60m', range: '2d');
+
+  /// Gráfica de una acción para el periodo elegido en el detalle:
+  /// día = por horas, semana = por días, mes = días del mes, año = por meses.
+  Future<List<PricePoint>> stockChart(String symbol, ChartRange r) async {
+    final pts = await _yahooChart(symbol, interval: r.interval, range: r.range);
+    pts.sort((a, b) => a.time.compareTo(b.time));
+    return pts;
+  }
+
+  Future<List<PricePoint>> _yahooChart(
+    String symbol, {
+    required String interval,
+    required String range,
+  }) async {
     final res = await _client
         .get(
           Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$symbol', {
-            'interval': '60m',
-            'range': '2d',
+            'interval': interval,
+            'range': range,
           }),
           headers: {'User-Agent': 'Mozilla/5.0'},
         )
@@ -266,6 +287,17 @@ class MarketApi {
           ),
     ];
   }
+}
+
+/// Periodos de la gráfica del detalle de una acción.
+enum ChartRange {
+  dia('Día', '1d', '60m', 'hoy'),
+  semana('Semana', '5d', '1d', 'en la semana'),
+  mes('Mes', '1mo', '1d', 'en el mes'),
+  anio('Año', '1y', '1mo', 'en el año');
+
+  final String label, range, interval, changeLabel;
+  const ChartRange(this.label, this.range, this.interval, this.changeLabel);
 }
 
 class StockMatch {
