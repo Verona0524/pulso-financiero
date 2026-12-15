@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 // Genera capturas de las pantallas con datos de ejemplo.
 // Ejecutar: flutter test test/screens --update-goldens
 import 'dart:io';
@@ -18,6 +19,9 @@ import 'package:pulso_financiero/data/market_api.dart';
 import 'package:pulso_financiero/data/repository.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
+import 'package:pulso_financiero/newsletter/newsletter_state.dart';
+
+import 'dart:convert';
 
 Future<void> loadFonts() async {
   Future<void> load(String family, List<String> files) async {
@@ -136,6 +140,49 @@ int _tick = 0;
 http.Client fakeMarkets() => MockClient((req) async {
   final u = req.url.toString();
   final w = [0, 3, 1, 4, 2, 5, 3, 6, 4, 7, 5, 8][_tick % 12];
+  // Históricos por hora (24 h) con una forma plausible.
+  final now = DateTime.utc(2026, 12, 15, 15).millisecondsSinceEpoch ~/ 1000;
+  if (u.contains('/candles')) {
+    return http.Response(
+      jsonEncode([
+        for (var i = 0; i < 30; i++)
+          [
+            now - i * 3600,
+            0,
+            0,
+            0,
+            94600 - i * 35 + 420 * ((i * 5) % 7) / 6,
+            1,
+          ],
+      ]),
+      200,
+    );
+  }
+  if (u.contains('COP%3DX') || u.contains('COP=X')) {
+    final ts = [for (var i = 47; i >= 0; i--) now - i * 3600];
+    return http.Response(
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'timestamp': ts,
+              'indicators': {
+                'quote': [
+                  {
+                    'close': [
+                      for (var i = 0; i < ts.length; i++)
+                        3512 - i * 0.3 + 6 * ((i * 3) % 5) / 4,
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+      200,
+    );
+  }
   if (u.contains('BTC-USD/spot')) {
     return http.Response(
       '{"data":{"amount":"${(94210.5 + w * 38.2).toStringAsFixed(2)}"}}',
@@ -154,8 +201,45 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
-  if (u.contains('/quote')) {
-    final s = req.url.queryParameters['symbol']!;
+  // Gráfica por periodo del detalle de una acción (mes: días hábiles).
+  if (req.url.path.startsWith('/v8/finance/chart/') &&
+      req.url.queryParameters['range'] == '1mo') {
+    final days = [
+      for (
+        var d = DateTime.utc(2026, 11, 16);
+        d.isBefore(DateTime.utc(2026, 12, 16));
+        d = d.add(const Duration(days: 1))
+      )
+        if (d.weekday <= 5) d.add(const Duration(hours: 14, minutes: 30)),
+    ];
+    return http.Response(
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'timestamp': [
+                for (final d in days) d.millisecondsSinceEpoch ~/ 1000,
+              ],
+              'indicators': {
+                'quote': [
+                  {
+                    'close': [
+                      for (var i = 0; i < days.length; i++)
+                        236 + i * 0.6 + 3 * ((i * 5) % 7) / 6,
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+      200,
+    );
+  }
+  if (req.url.path.startsWith('/v8/finance/chart/') &&
+      req.url.queryParameters['interval'] == '5m') {
+    final s = req.url.pathSegments.last;
     final base =
         {
           'AAPL': (248.3, 1.12),
@@ -166,26 +250,77 @@ http.Client fakeMarkets() => MockClient((req) async {
           'EC': (11.42, 0.71),
         }[s] ??
         (100.0, 0.0);
+    final pc = base.$1 / (1 + base.$2 / 100);
     return http.Response(
-      '{"c":${base.$1 + w * 0.08},"dp":${base.$2},"pc":${base.$1 / (1 + base.$2 / 100)},"t":0}',
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'meta': {
+                'regularMarketPrice': base.$1 + w * 0.08,
+                'previousClose': pc,
+              },
+              'timestamp': [
+                for (var i = 0; i < 78; i++)
+                  DateTime.utc(
+                        2026,
+                        12,
+                        15,
+                        14,
+                        30,
+                      ).add(Duration(minutes: 5 * i)).millisecondsSinceEpoch ~/
+                      1000,
+              ],
+              'indicators': {
+                'quote': [
+                  {
+                    'close': [
+                      for (var i = 0; i < 78; i++)
+                        pc +
+                            (base.$1 - pc) * i / 77 +
+                            base.$1 * 0.004 * math.sin(i / 6 + base.$2),
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
       200,
     );
   }
   return http.Response('', 404);
 });
 
-Future<(AppState, MarketState)> setup(
-  WidgetTester tester, {
-  bool key = true,
-}) async {
-  SharedPreferences.setMockInitialValues({if (key) 'finnhubKey': 'demo'});
+/// Newsletter con la edición de ejemplo y una anterior (para el archivo).
+Future<NewsletterState> newsletter() async {
+  final s = NewsletterState(
+    client: MockClient((_) async => http.Response('', 404)),
+  );
+  await s.init();
+  final text = File('assets/newsletter/ejemplo.json').readAsStringSync();
+  final old = jsonDecode(text) as Map<String, dynamic>;
+  old['fecha'] = '2026-11-20';
+  old['titulo'] = 'EJEMPLO: semana de bancos centrales';
+  ((old['empresas'] as List).first as Map)['precio'] = 47.1;
+  ((old['empresas'] as List).first as Map)['etiqueta'] = 'PRECIO_JUSTO';
+  await s.publicar(await s.importar(jsonEncode(old)));
+  await s.publicar(await s.importar(text));
+  return s;
+}
+
+Future<(AppState, MarketState)> setup(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({});
   final state = AppState(
     DataRepository(
       BisApi(fakeBis()),
       OfficialApi(MockClient((_) async => http.Response('', 503))),
     ),
   );
-  final market = MarketState(api: MarketApi(fakeMarkets()));
+  final market = MarketState(
+    api: MarketApi(fakeMarkets(), () => DateTime.utc(2026, 12, 15, 15, 20)),
+  );
   await tester.runAsync(() async {
     await loadFonts();
     await state.init();
@@ -207,24 +342,27 @@ Future<void> shot(
   Future<void> Function()? then,
 }) async {
   final (state, market) = await setup(tester);
+  final news = (await tester.runAsync(newsletter))!;
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    PulsoApp(state: state, market: market, themeMode: mode),
+    PulsoApp(state: state, market: market, news: news, themeMode: mode),
   );
   market.stop();
   await tester.pump(const Duration(milliseconds: 300));
   if (tab > 0) {
-    final labels = [
-      'Inicio',
-      'Mercados',
-      'Países',
-      'Calendario',
-      'Calcular',
-      'Alertas',
+    // En teléfono solo se ve el nombre de la sección activa: se toca el ícono.
+    const icons = [
+      Icons.space_dashboard_outlined,
+      Icons.show_chart_rounded,
+      Icons.public_outlined,
+      Icons.event_outlined,
+      Icons.calculate_outlined,
+      Icons.newspaper_outlined,
+      Icons.notifications_none_rounded,
     ];
-    await tester.tap(find.text(labels[tab]).last);
+    await tester.tap(find.byIcon(icons[tab]).last);
     await tester.pump(const Duration(milliseconds: 400));
   }
   if (then != null) await then();
@@ -251,6 +389,47 @@ void main() {
       then: () async {
         await t.tap(find.text('Acciones'));
         await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'accion dia',
+    (t) => shot(
+      t,
+      '25_accion_dia',
+      const Size(390, 1400),
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('AAPL').last);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'accion por mes',
+    (t) => shot(
+      t,
+      '26_accion_mes',
+      const Size(390, 1400),
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('AAPL').last);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text('1M'));
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 500));
       },
     ),
   );
@@ -320,7 +499,60 @@ void main() {
     ),
   );
   testWidgets('calendario', (t) => shot(t, '07_calendario', phone, tab: 3));
-  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 5));
+  testWidgets('alertas', (t) => shot(t, '08_alertas', phone, tab: 6));
+  testWidgets(
+    'newsletter',
+    (t) => shot(t, '20_newsletter', const Size(390, 2600), tab: 5),
+  );
+  testWidgets(
+    'newsletter empresa',
+    (t) => shot(
+      t,
+      '21_newsletter_empresa',
+      const Size(390, 2900),
+      tab: 5,
+      then: () async {
+        await t.tap(find.text('ANDC').first);
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'newsletter archivo',
+    (t) => shot(
+      t,
+      '22_newsletter_archivo',
+      phone,
+      tab: 5,
+      then: () async {
+        await t.tap(find.text('Archivo'));
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'newsletter suscripcion',
+    (t) => shot(
+      t,
+      '23_newsletter_suscripcion',
+      const Size(390, 1000),
+      tab: 5,
+      then: () async {
+        await t.tap(find.byTooltip('Más opciones'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 600));
+        await t.pump(const Duration(milliseconds: 600));
+        await t.tap(find.text('Suscribirme por correo'));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'newsletter mac',
+    (t) => shot(t, '24_newsletter_mac', mac, tab: 5),
+  );
   testWidgets('calculadoras', (t) => shot(t, '13_calculadoras', phone, tab: 4));
   for (final (i, name, title) in [
     (14, 'cdt', 'CDT e interés compuesto'),

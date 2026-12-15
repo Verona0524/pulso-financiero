@@ -22,9 +22,9 @@ const stockNames = {
   'AVAL': 'Grupo Aval (ADR)',
 };
 
-/// Con el plan gratuito de Finnhub (60 llamadas/min) y una consulta por
-/// acción cada 10 s, caben 8 acciones en la lista y 1 abierta en detalle.
-const maxStocks = 8;
+/// Acciones en la lista en vivo (una consulta por acción cada 10 s). La
+/// fuente no pide clave, pero conviene no saturarla.
+const maxStocks = 20;
 
 class MarketState extends ChangeNotifier {
   final MarketApi api;
@@ -32,11 +32,13 @@ class MarketState extends ChangeNotifier {
   MarketState({MarketApi? api, this.interval = const Duration(seconds: 10)})
     : api = api ?? MarketApi();
 
-  String apiKey = '';
   List<String> symbols = List.of(defaultStocks);
   final Map<String, Quote> quotes = {};
   final Map<String, List<double>> history = {}; // Últimos ticks (gráfico)
   final Map<String, double> sessionStart = {}; // Precio al abrir la app
+  /// Precio de cada hora de las últimas 24 h (Bitcoin y USD/COP).
+  final Map<String, List<PricePoint>> hourly = {};
+  DateTime? _hourlyFetched;
   final Map<String, String> errors = {};
   Map<String, double> fxRates = {};
   Map<String, double> fxStart = {};
@@ -48,7 +50,6 @@ class MarketState extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    apiKey = prefs.getString('finnhubKey') ?? '';
     symbols = prefs.getStringList('stocks') ?? symbols;
     notifyListeners();
   }
@@ -79,11 +80,9 @@ class MarketState extends ChangeNotifier {
         final r = await api.forexRates();
         fxRates = r;
         if (fxStart.isEmpty) fxStart = Map.of(r);
-        return Quote('USD-COP', r['COP'] ?? 0, DateTime.now());
+        return Quote('USD-COP', r['COP'] ?? 0, api.clock());
       },
-      if (apiKey.isNotEmpty)
-        for (final s in {...symbols, ?detailSymbol})
-          s: () => api.stock(s, apiKey),
+      for (final s in {...symbols, ?detailSymbol}) s: () => api.stock(s),
     };
     // La TRM oficial cambia una vez al día: basta con pedirla cada 10 min.
     final now = DateTime.now();
@@ -91,24 +90,45 @@ class MarketState extends ChangeNotifier {
       _trmFetched = now;
       jobs['TRM'] = api.trmOficial;
     }
-    await Future.wait(
-      jobs.entries.map((e) async {
+    // El histórico por hora se renueva cada 10 minutos.
+    Future<void> hourlyJob = Future.value();
+    if (_hourlyFetched == null ||
+        now.difference(_hourlyFetched!).inMinutes >= 10) {
+      _hourlyFetched = now;
+      hourlyJob = Future.wait(
+        ['BTC-USD', 'USD-COP'].map((k) async {
+          try {
+            hourly[k] = await api.hourly(k);
+          } catch (_) {
+            // Sin histórico: la gráfica usa los datos en vivo.
+          }
+        }),
+      );
+    }
+    await Future.wait([
+      hourlyJob,
+      ...jobs.entries.map((e) async {
         try {
           final q = await e.value();
           final key = e.key == 'FX' ? 'USD-COP' : e.key;
           if (e.key == 'FX') errors.remove('FX');
           quotes[key] = q;
           sessionStart.putIfAbsent(key, () => q.price);
-          final h = history.putIfAbsent(key, () => []);
-          h.add(q.price);
-          if (h.length > 60) h.removeAt(0); // ~10 minutos de historia
+          if (q.intraday.length >= 2) {
+            // Acciones: la gráfica es el día completo (cada 5 minutos).
+            history[key] = [...q.intraday, q.price];
+          } else {
+            final h = history.putIfAbsent(key, () => []);
+            h.add(q.price);
+            if (h.length > 60) h.removeAt(0); // ~10 minutos de historia
+          }
           errors.remove(e.key);
         } catch (err) {
           errors[e.key] = err.toString();
         }
       }),
-    );
-    lastUpdate = DateTime.now();
+    ]);
+    lastUpdate = api.clock();
     _busy = false;
     notifyListeners();
   }
@@ -127,6 +147,25 @@ class MarketState extends ChangeNotifier {
     if (symbol != null) tick();
   }
 
+  /// Puntos de la gráfica por hora: las últimas 24 h más el precio en vivo.
+  List<PricePoint> dayChart(String key) {
+    final h = hourly[key] ?? const <PricePoint>[];
+    final q = quotes[key];
+    if (h.isEmpty) return const [];
+    return [
+      ...h,
+      if (q != null && q.time.isAfter(h.last.time)) PricePoint(q.time, q.price),
+    ];
+  }
+
+  /// Variación en las últimas 24 horas (o desde que se abrió la app si no
+  /// hay histórico por hora).
+  double? dayChangePct(String key) {
+    final pts = dayChart(key);
+    if (pts.length < 2 || pts.first.price == 0) return sessionChangePct(key);
+    return (pts.last.price / pts.first.price - 1) * 100;
+  }
+
   /// Variación desde que se abrió la app (para BTC y USD/COP).
   double? sessionChangePct(String key) {
     final q = quotes[key];
@@ -135,19 +174,12 @@ class MarketState extends ChangeNotifier {
     return (q.price / s - 1) * 100;
   }
 
-  Future<void> setApiKey(String key) async {
-    apiKey = key.trim();
-    (await SharedPreferences.getInstance()).setString('finnhubKey', apiKey);
-    notifyListeners();
-    tick();
-  }
-
   Future<String?> addSymbol(String raw) async {
     final s = raw.trim().toUpperCase();
     if (s.isEmpty) return null;
     if (symbols.contains(s)) return '$s ya está en la lista';
     if (symbols.length >= maxStocks) {
-      return 'Máximo $maxStocks acciones con el plan gratuito';
+      return 'Máximo $maxStocks acciones en la lista';
     }
     symbols.add(s);
     await _saveSymbols();

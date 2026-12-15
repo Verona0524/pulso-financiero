@@ -15,6 +15,7 @@ import 'package:pulso_financiero/models.dart';
 import 'package:pulso_financiero/screens/calculators_screen.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
+import 'package:pulso_financiero/newsletter/newsletter_state.dart';
 
 /// Respuesta CSV de prueba con la forma del formato SDMX-CSV del BIS.
 String csv(List<String> periods, List<double> values) {
@@ -73,9 +74,20 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
-  if (u.contains('/quote')) {
+  if (req.url.path == '/v8/finance/chart/AAPL') {
     return http.Response(
-      '{"c":200.5,"d":1.5,"dp":0.75,"pc":199,"t":1765400000}',
+      '{"chart":{"result":[{"meta":{"regularMarketPrice":200.5,'
+      '"chartPreviousClose":199,"regularMarketTime":1765400000},'
+      '"indicators":{"quote":[{"close":[195,199,null,200.5]}]}}]}}',
+      200,
+    );
+  }
+  if (req.url.path == '/v1/finance/search') {
+    return http.Response(
+      '{"quotes":[{"symbol":"AAPL","longname":"Apple Inc.","quoteType":"EQUITY"},'
+      '{"symbol":"AAPL.BA","shortname":"Apple BA","quoteType":"EQUITY"},'
+      '{"symbol":"APLE","shortname":"Apple Hospitality","quoteType":"EQUITY"},'
+      '{"symbol":"AAPL250117C","shortname":"x","quoteType":"OPTION"}]}',
       200,
     );
   }
@@ -84,8 +96,8 @@ http.Client fakeMarkets() => MockClient((req) async {
 
 void main() {
   test('mercados: BTC, USD/COP, TRM, forex y acciones', () async {
+    // Las acciones funcionan sin que el usuario escriba ninguna clave.
     SharedPreferences.setMockInitialValues({
-      'finnhubKey': 'demo',
       'stocks': ['AAPL'],
     });
     final m = MarketState(api: MarketApi(fakeMarkets()));
@@ -94,7 +106,14 @@ void main() {
     expect(m.quotes['BTC-USD']!.price, 95000.50);
     expect(m.quotes['USD-COP']!.price, 3900.25);
     expect(m.quotes['TRM']!.price, 3910.10);
-    expect(m.quotes['AAPL']!.changePct, 0.75);
+    expect(m.quotes['AAPL']!.price, 200.5);
+    expect(m.quotes['AAPL']!.prevClose, 199);
+    // La mini-gráfica es el día completo, sin los huecos (null).
+    expect(m.history['AAPL'], [195, 199, 200.5, 200.5]);
+    expect(m.quotes['AAPL']!.changePct, closeTo(0.7538, 1e-4));
+    final found = await m.api.searchStocks('apple');
+    expect(found.map((r) => r.symbol), ['AAPL', 'APLE']);
+    expect(found.first.name, 'Apple Inc.');
     expect(fxPairs.first.priceFrom(m.fxRates), closeTo(1 / 0.9, 1e-9));
     expect(m.errors, isEmpty);
   });
@@ -135,7 +154,9 @@ void main() {
       await state.init();
       await market.init();
     });
-    await tester.pumpWidget(PulsoApp(state: state, market: market));
+    await tester.pumpWidget(
+      PulsoApp(state: state, market: market, news: NewsletterState()),
+    );
     await tester.runAsync(() => market.tick());
     await tester.pump();
     expect(find.textContaining('Colombia'), findsWidgets);
@@ -155,7 +176,8 @@ void main() {
     await tester.tap(find.text('Acciones'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Activa las acciones en vivo'), findsOneWidget);
+    expect(find.text('Buscar cualquier acción de EE. UU.'), findsOneWidget);
+    expect(find.textContaining('Clave'), findsNothing);
     market.stop();
     await tester.pumpWidget(const SizedBox());
   });
@@ -232,5 +254,63 @@ void main() {
     expect(futureValue(2000000, pm, 9, 24), closeTo(20000000, 1e-3));
     expect(parseMoney('1.234.567,5'), 1234567.5);
     expect(parseRate('9,5'), 9.5);
+  });
+
+  test('trae el precio por hora de Bitcoin y del dólar', () async {
+    final now = DateTime(2026, 12, 15, 10).millisecondsSinceEpoch ~/ 1000;
+    final api = MarketApi(
+      MockClient((req) async {
+        if (req.url.host == 'api.exchange.coinbase.com') {
+          expect(req.url.queryParameters['granularity'], '3600');
+          return http.Response(
+            '[[$now, 1, 2, 3, 95000, 9], [${now - 3600}, 1, 2, 3, 94000, 9],'
+            ' [${now - 30 * 3600}, 1, 2, 3, 90000, 9]]',
+            200,
+          );
+        }
+        if (req.url.path.endsWith('COP=X')) {
+          return http.Response(
+            '{"chart":{"result":[{"timestamp":[${now - 7200},${now - 3600},$now],'
+            '"indicators":{"quote":[{"close":[3900.5,null,3910.25]}]}}]}}',
+            200,
+          );
+        }
+        return http.Response('', 404);
+      }),
+    );
+    final btc = await api.hourly('BTC-USD');
+    // Más viejo primero y sin lo de hace más de 24 h.
+    expect(btc.map((p) => p.price), [94000, 95000]);
+    final cop = await api.hourly('USD-COP');
+    expect(cop.map((p) => p.price), [3900.5, 3910.25]);
+  });
+
+  test('gráfica de una acción por día, semana, mes y año', () async {
+    final asked = <String>[];
+    final api = MarketApi(
+      MockClient((req) async {
+        asked.add(
+          '${req.url.queryParameters['range']}/${req.url.queryParameters['interval']}',
+        );
+        return http.Response(
+          '{"chart":{"result":[{"timestamp":[1765900000,1765800000],'
+          '"indicators":{"quote":[{"close":[11,10]}]}}]}}',
+          200,
+        );
+      }),
+    );
+    for (final r in ChartRange.values) {
+      final pts = await api.stockChart('AAPL', r);
+      expect(pts.map((p) => p.price), [10, 11]); // del más viejo al más nuevo
+    }
+    expect(asked, [
+      '1d/5m',
+      '5d/1d',
+      '1mo/1d',
+      '6mo/1d',
+      '1y/1mo',
+      '5y/1wk',
+      'max/1mo',
+    ]);
   });
 }

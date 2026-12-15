@@ -2,29 +2,34 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
 import 'market_state.dart';
+import 'newsletter/newsletter_state.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/calculators_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/countries_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/markets_screen.dart';
+import 'screens/newsletter_screen.dart';
 import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState()..init();
   final market = MarketState()..init();
-  runApp(PulsoApp(state: state, market: market));
+  final news = NewsletterState()..init();
+  runApp(PulsoApp(state: state, market: market, news: news));
 }
 
 class PulsoApp extends StatelessWidget {
   final AppState state;
   final MarketState market;
+  final NewsletterState news;
   final ThemeMode themeMode;
   const PulsoApp({
     super.key,
     required this.state,
     required this.market,
+    required this.news,
     this.themeMode = ThemeMode.dark,
   });
 
@@ -38,7 +43,7 @@ class PulsoApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: state.themeMode ?? themeMode,
-        home: Shell(state: state, market: market),
+        home: Shell(state: state, market: market, news: news),
       ),
     );
   }
@@ -47,7 +52,13 @@ class PulsoApp extends StatelessWidget {
 class Shell extends StatefulWidget {
   final AppState state;
   final MarketState market;
-  const Shell({super.key, required this.state, required this.market});
+  final NewsletterState news;
+  const Shell({
+    super.key,
+    required this.state,
+    required this.market,
+    required this.news,
+  });
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -91,6 +102,7 @@ class _ShellState extends State<Shell> {
           CountriesScreen(state: s),
           CalendarScreen(state: s),
           CalculatorsScreen(state: s, market: widget.market),
+          NewsletterScreen(news: widget.news),
           AlertsScreen(state: s),
         ];
         final badge = s.unseen.length;
@@ -104,13 +116,14 @@ class _ShellState extends State<Shell> {
           ('Países', Icons.public_outlined, Icons.public_rounded),
           ('Calendario', Icons.event_outlined, Icons.event_rounded),
           ('Calcular', Icons.calculate_outlined, Icons.calculate_rounded),
+          ('Newsletter', Icons.newspaper_outlined, Icons.newspaper_rounded),
           (
             'Alertas',
             Icons.notifications_none_rounded,
             Icons.notifications_rounded,
           ),
         ];
-        Widget icon(int i, IconData d) => i == 5 && badge > 0
+        Widget icon(int i, IconData d) => i == 6 && badge > 0
             ? Badge(
                 backgroundColor: p.down,
                 label: Text('$badge'),
@@ -160,6 +173,11 @@ class _ShellState extends State<Shell> {
             ),
             child: NavigationBar(
               selectedIndex: index,
+              // Con 7 secciones, en teléfonos solo se ve el nombre de la
+              // activa para que los textos no se partan.
+              labelBehavior: MediaQuery.sizeOf(context).width < 480
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
               onDestinationSelected: go,
               destinations: [
                 for (var i = 0; i < dests.length; i++)

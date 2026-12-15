@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/market_api.dart';
 import '../market_state.dart';
 import '../ui/format.dart';
+import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'stock_detail_screen.dart';
 
 class MarketsScreen extends StatefulWidget {
   final MarketState market;
@@ -90,8 +92,10 @@ class _Summary extends StatelessWidget {
           title: 'Dólar en Colombia',
           subtitle: 'USD/COP · mercado',
           value: cop == null ? null : '\$${fmtNum(cop.price)}',
-          change: m.sessionChangePct('USD-COP'),
+          change: m.dayChangePct('USD-COP'),
           history: m.history['USD-COP'],
+          hourly: m.dayChart('USD-COP'),
+          format: fmtCop,
           error: m.errors['FX'],
           footer: trm == null
               ? null
@@ -114,8 +118,10 @@ class _Summary extends StatelessWidget {
           title: 'Bitcoin',
           subtitle: 'BTC/USD',
           value: btc == null ? null : 'US\$${fmtNum(btc.price)}',
-          change: m.sessionChangePct('BTC-USD'),
+          change: m.dayChangePct('BTC-USD'),
           history: m.history['BTC-USD'],
+          hourly: m.dayChart('BTC-USD'),
+          format: fmtUsd,
           error: m.errors['BTC-USD'],
           footer: btc == null || cop == null
               ? null
@@ -126,9 +132,10 @@ class _Summary extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Se actualiza cada 10 segundos con la app abierta. La variación es '
-          'desde que la abriste. Precios de referencia; tu banco o casa de '
-          'cambio pueden usar otros.',
+          'Gráficas por hora de las últimas 24 horas; el último punto es el '
+          'precio en vivo, que se actualiza cada 10 segundos con la app '
+          'abierta. La variación es de 24 horas. Precios de referencia; tu '
+          'banco o casa de cambio pueden usar otros.',
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),
@@ -143,6 +150,8 @@ class _HeroQuote extends StatelessWidget {
   final String? value;
   final double? change;
   final List<double>? history;
+  final List<PricePoint> hourly;
+  final String Function(double) format;
   final String? error;
   final Widget? footer;
   const _HeroQuote({
@@ -150,8 +159,10 @@ class _HeroQuote extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.value,
+    required this.format,
     this.change,
     this.history,
+    this.hourly = const [],
     this.error,
     this.footer,
   });
@@ -178,7 +189,16 @@ class _HeroQuote extends StatelessWidget {
                   ],
                 ),
               ),
-              ChangePill(change),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ChangePill(change),
+                  if (hourly.length >= 2) ...[
+                    const SizedBox(height: 2),
+                    Text('24 h', style: t.labelSmall),
+                  ],
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -193,17 +213,30 @@ class _HeroQuote extends StatelessWidget {
                   ),
                 ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 84,
-            child: (history?.length ?? 0) >= 2
-                ? Sparkline(history!)
-                : Center(
-                    child: Text(
-                      'Recolectando datos en vivo…',
-                      style: t.bodySmall?.copyWith(color: p.faint),
+          if (hourly.length >= 2) ...[
+            Text('Últimas 24 horas, por hora', style: t.labelMedium),
+            const SizedBox(height: 2),
+            Text(
+              dayRange(hourly, format),
+              style: t.labelMedium?.copyWith(
+                color: p.text,
+                fontFeatures: tabular,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(height: 150, child: HourlyChart(hourly, format: format)),
+          ] else
+            SizedBox(
+              height: 84,
+              child: (history?.length ?? 0) >= 2
+                  ? Sparkline(history!)
+                  : Center(
+                      child: Text(
+                        'Recolectando datos en vivo…',
+                        style: t.bodySmall?.copyWith(color: p.faint),
+                      ),
                     ),
-                  ),
-          ),
+            ),
           if (footer != null) ...[
             const SizedBox(height: 12),
             Divider(color: p.border),
@@ -232,7 +265,6 @@ class _Stocks extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
-    if (m.apiKey.isEmpty) return _KeyPrompt(m);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
@@ -307,7 +339,7 @@ class _Stocks extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           'Desliza a la izquierda para quitar una acción. Variación del día frente '
-          'al cierre anterior. Datos de Finnhub.',
+          'al cierre anterior. Datos de Yahoo Finance; pueden tener unos minutos de retraso.',
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),
@@ -415,136 +447,6 @@ void openStock(
       .then((_) => m.openDetail(null));
 }
 
-class StockDetailScreen extends StatelessWidget {
-  final MarketState m;
-  final String symbol;
-  final String? name;
-  const StockDetailScreen({
-    super.key,
-    required this.m,
-    required this.symbol,
-    this.name,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: m,
-      builder: (context, _) {
-        final q = m.quotes[symbol];
-        final t = Theme.of(context).textTheme;
-        final p = context.pal;
-        final inList = m.symbols.contains(symbol);
-        return Scaffold(
-          appBar: AppBar(
-            actions: [
-              TextButton.icon(
-                onPressed: () async {
-                  if (inList) {
-                    await m.removeSymbol(symbol);
-                  } else {
-                    final msg = await m.addSymbol(symbol);
-                    if (msg != null && context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(msg)));
-                    }
-                  }
-                },
-                icon: Icon(inList ? Icons.check_rounded : Icons.add_rounded),
-                label: Text(inList ? 'En mi lista' : 'Agregar a mi lista'),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: ContentWidth(
-            max: 720,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-              children: [
-                Row(
-                  children: [
-                    SymbolBadge(symbol, size: 52),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(symbol, style: t.headlineMedium),
-                          Text(
-                            name ?? stockNames[symbol] ?? 'Acción de EE. UU.',
-                            style: t.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                q == null
-                    ? const Skeleton(height: 44, width: 200)
-                    : Text(
-                        'US\$${fmtNum(q.price)}',
-                        style: t.displayMedium?.copyWith(fontFeatures: tabular),
-                      ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    ChangePill(q?.changePct),
-                    const SizedBox(width: 8),
-                    if (q?.changePct != null) Text('hoy', style: t.bodySmall),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 180,
-                  child: (m.history[symbol]?.length ?? 0) >= 2
-                      ? Sparkline(m.history[symbol]!)
-                      : Center(
-                          child: Text(
-                            'Recolectando datos en vivo…',
-                            style: t.bodySmall?.copyWith(color: p.faint),
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 16),
-                if (q?.prevClose != null)
-                  PCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Stat(
-                            label: 'Cierre anterior',
-                            value: 'US\$${fmtNum(q!.prevClose!)}',
-                            valueStyle: t.titleLarge,
-                          ),
-                        ),
-                        Expanded(
-                          child: Stat(
-                            label: 'Actualizado',
-                            value: hhmmss(m.lastUpdate ?? DateTime.now()),
-                            valueStyle: t.titleLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (m.errors[symbol] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      m.errors[symbol]!,
-                      style: t.bodySmall?.copyWith(color: p.down),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class StockSearchDelegate extends SearchDelegate<String?> {
   final MarketState m;
   Timer? _debounce;
@@ -589,7 +491,7 @@ class StockSearchDelegate extends SearchDelegate<String?> {
     final q = query.trim();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       m.api
-          .searchStocks(q, m.apiKey)
+          .searchStocks(q)
           .then(completer.complete, onError: completer.completeError);
     });
     final t = Theme.of(context).textTheme;
@@ -619,65 +521,6 @@ class StockSearchDelegate extends SearchDelegate<String?> {
           ],
         );
       },
-    );
-  }
-}
-
-class _KeyPrompt extends StatefulWidget {
-  final MarketState m;
-  const _KeyPrompt(this.m);
-  @override
-  State<_KeyPrompt> createState() => _KeyPromptState();
-}
-
-class _KeyPromptState extends State<_KeyPrompt> {
-  final _ctrl = TextEditingController();
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final p = context.pal;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: [
-        PCard(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: p.accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Icon(Icons.key_rounded, color: p.accent),
-              ),
-              const SizedBox(height: 16),
-              Text('Activa las acciones en vivo', style: t.titleLarge),
-              const SizedBox(height: 8),
-              Text(
-                'Crea una clave gratuita en finnhub.io ("Get free API key") y '
-                'pégala aquí. Se guarda solo en este dispositivo.',
-                style: t.bodyMedium?.copyWith(color: p.muted),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: _ctrl,
-                decoration: const InputDecoration(hintText: 'Clave de Finnhub'),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => widget.m.setApiKey(_ctrl.text),
-                  child: const Text('Guardar'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
