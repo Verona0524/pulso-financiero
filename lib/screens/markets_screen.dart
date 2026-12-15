@@ -213,15 +213,14 @@ class _HeroQuote extends StatelessWidget {
                 ),
           const SizedBox(height: 12),
           if (hourly.length >= 2) ...[
-            Row(
-              children: [
-                Text('Últimas 24 horas, por hora', style: t.labelMedium),
-                const Spacer(),
-                Text(
-                  dayRange(hourly, format),
-                  style: t.labelMedium?.copyWith(fontFeatures: tabular),
-                ),
-              ],
+            Text('Últimas 24 horas, por hora', style: t.labelMedium),
+            const SizedBox(height: 2),
+            Text(
+              dayRange(hourly, format),
+              style: t.labelMedium?.copyWith(
+                color: p.text,
+                fontFeatures: tabular,
+              ),
             ),
             const SizedBox(height: 8),
             SizedBox(height: 150, child: HourlyChart(hourly, format: format)),
