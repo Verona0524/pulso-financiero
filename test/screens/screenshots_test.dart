@@ -361,6 +361,7 @@ Future<void> shot(
       Icons.calculate_outlined,
       Icons.newspaper_outlined,
       Icons.notifications_none_rounded,
+      Icons.savings_outlined,
     ];
     await tester.tap(find.byIcon(icons[tab]).last);
     await tester.pump(const Duration(milliseconds: 400));
@@ -637,4 +638,5 @@ void main() {
     (t) => shot(t, '09_inicio_claro', phone, mode: ThemeMode.light),
   );
   testWidgets('mac', (t) => shot(t, '10_mac_inicio', mac));
+  testWidgets('ahorro', (t) => shot(t, '51_ahorro_en_app', phone, tab: 7));
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_state.dart';
 import 'market_state.dart';
 import 'newsletter/newsletter_state.dart';
+import 'savings/savings_screen.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/calculators_screen.dart';
 import 'screens/calendar_screen.dart';
@@ -107,6 +108,7 @@ class _ShellState extends State<Shell> {
           CountriesScreen(state: s),
           CalendarScreen(state: s),
           CalculatorsScreen(state: s, market: widget.market),
+          const SavingsScreen(),
           NewsletterScreen(news: widget.news),
           AlertsScreen(state: s),
         ];
@@ -121,6 +123,7 @@ class _ShellState extends State<Shell> {
           ('Países', Icons.public_outlined, Icons.public_rounded),
           ('Calendario', Icons.event_outlined, Icons.event_rounded),
           ('Calculadoras', Icons.calculate_outlined, Icons.calculate_rounded),
+          ('Ahorro', Icons.savings_outlined, Icons.savings_rounded),
           ('Newsletter', Icons.newspaper_outlined, Icons.newspaper_rounded),
           (
             'Alertas',
