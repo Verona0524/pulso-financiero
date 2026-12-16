@@ -367,6 +367,8 @@ Future<void> shot(
   }
   if (then != null) await then();
   await tester.pump(const Duration(milliseconds: 600));
+  // Deja terminar las entradas animadas (tarjetas, números y gráficas).
+  await tester.pump(const Duration(milliseconds: 1500));
   await expectLater(
     find.byType(PulsoApp),
     matchesGoldenFile('shots/$name.png'),

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
@@ -10,6 +11,7 @@ import 'screens/countries_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/markets_screen.dart';
 import 'screens/newsletter_screen.dart';
+import 'ui/motion.dart';
 import 'ui/theme.dart';
 
 void main() {
@@ -87,7 +89,10 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
-  void go(int i) => setState(() => index = i);
+  void go(int i) {
+    if (i != index) HapticFeedback.selectionClick();
+    setState(() => index = i);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +111,7 @@ class _ShellState extends State<Shell> {
           AlertsScreen(state: s),
         ];
         final badge = s.unseen.length;
-        const dests = [
+        const List<NavDest> dests = [
           (
             'Inicio',
             Icons.space_dashboard_outlined,
@@ -123,7 +128,8 @@ class _ShellState extends State<Shell> {
             Icons.notifications_rounded,
           ),
         ];
-        Widget icon(int i, IconData d) => i == 6 && badge > 0
+        // El contador va en Alertas, esté donde esté en la lista.
+        Widget icon(int i, IconData d) => dests[i].$1 == 'Alertas' && badge > 0
             ? Badge(
                 backgroundColor: p.down,
                 label: Text('$badge'),
@@ -132,7 +138,11 @@ class _ShellState extends State<Shell> {
             : Icon(d);
 
         final body = AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
+          duration: reduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 320),
+          switchInCurve: kEase,
+          transitionBuilder: tabTransition,
           child: KeyedSubtree(key: ValueKey(index), child: pages[index]),
         );
 
@@ -167,34 +177,18 @@ class _ShellState extends State<Shell> {
         }
         return Scaffold(
           body: body,
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: p.border)),
-            ),
-            child: NavigationBar(
-              selectedIndex: index,
-              // Con 7 secciones, en teléfonos solo se ve el nombre de la
-              // activa para que los textos no se partan.
-              labelBehavior: MediaQuery.sizeOf(context).width < 480
-                  ? NavigationDestinationLabelBehavior.onlyShowSelected
-                  : NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: go,
-              destinations: [
-                for (var i = 0; i < dests.length; i++)
-                  // Etiqueta en una sola línea ("Calculadoras"): en teléfono
-                  // solo se ve la activa y puede usar el espacio de al lado.
-                  DefaultTextStyle.merge(
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    textAlign: TextAlign.center,
-                    child: NavigationDestination(
-                      icon: icon(i, dests[i].$2),
-                      selectedIcon: icon(i, dests[i].$3),
-                      label: dests[i].$1,
-                    ),
-                  ),
-              ],
-            ),
+          // Barra flotante con indicador que se desliza a la pestaña activa.
+          bottomNavigationBar: FloatingNavBar(
+            dests: dests,
+            index: index,
+            onTap: go,
+            decorate: (i, child) => dests[i].$1 == 'Alertas' && badge > 0
+                ? Badge(
+                    backgroundColor: p.down,
+                    label: Text('$badge'),
+                    child: child,
+                  )
+                : child,
           ),
         );
       },
