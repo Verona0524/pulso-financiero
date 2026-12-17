@@ -137,10 +137,6 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
                       ),
                     ),
                     if (tab == 0) ...[
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-                        child: AdvertenciaCard(),
-                      ),
                       if (actual == null)
                         _Empty(editor: news.editorMode, onEditor: _openEditor)
                       else
@@ -151,6 +147,11 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
                           email: news.subscribedEmail,
                           onTap: _openSubscribe,
                         ),
+                      ),
+                      // El aviso legal va al final, después del contenido.
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 20, 16, 0),
+                        child: AdvertenciaCard(),
                       ),
                     ] else
                       _Archive(
