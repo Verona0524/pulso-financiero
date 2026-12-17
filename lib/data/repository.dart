@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../analytics/analytics.dart';
 import '../models.dart';
 import 'bis_api.dart';
 import 'countries.dart';
@@ -70,8 +71,9 @@ class DataRepository {
         mom = mergeMonthly(mom, o.mom);
         if (o.yoy.isNotEmpty || o.mom.isNotEmpty) source = o.agency;
       }
-    } catch (_) {
+    } catch (e) {
       // Si la API oficial falla, se usa el BIS.
+      Analytics.sourceError('oficial_${c.code.toLowerCase()}', e);
     }
 
     // 2) Últimos comunicados oficiales guardados en la app.
@@ -112,6 +114,7 @@ class DataRepository {
           next[c.code] = await fetchCountry(c);
         } catch (e) {
           errors.add('${c.name}: $e');
+          Analytics.sourceError('bis_${c.code.toLowerCase()}', e);
         }
       }),
     );
