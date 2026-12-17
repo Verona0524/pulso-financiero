@@ -42,6 +42,7 @@ class _WizardScreenState extends State<WizardScreen> {
   int step = 0;
   int? months;
   Frequency? freq;
+  SplitMode? mode;
   late DateTime start;
   bool reminders = true;
   int hour = 8, minute = 0;
@@ -63,6 +64,7 @@ class _WizardScreenState extends State<WizardScreen> {
   bool get canNext => switch (step) {
     0 => months != null,
     1 => freq != null,
+    2 => mode != null,
     _ => true,
   };
 
@@ -84,6 +86,7 @@ class _WizardScreenState extends State<WizardScreen> {
       goal: widget.goal,
       months: months!,
       frequency: freq!,
+      mode: mode!,
       start: start,
       reminders: reminders,
       hour: hour,
@@ -105,7 +108,7 @@ class _WizardScreenState extends State<WizardScreen> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final t = Theme.of(context).textTheme;
-    final pages = [_termStep, _freqStep, _startStep, _summaryStep];
+    final pages = [_termStep, _freqStep, _modeStep, _startStep, _summaryStep];
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -236,20 +239,25 @@ class _WizardScreenState extends State<WizardScreen> {
       '¿En qué plazo quieres ahorrar tu meta de ${goalLabel(widget.goal)}?',
       'Puedes elegir de 1 a 12 meses, o 2 años como máximo.',
       [
-        GridView.count(
-          crossAxisCount: 3,
+        GridView(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            mainAxisExtent: 64,
+          ),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.75,
           children: [
             for (final m in savingsTerms)
               _TermChip(
                 label: termLabel(m),
                 hint: '${cop(widget.goal / m)}/mes',
                 selected: months == m,
-                onTap: () => pickAndNext(() => months = m),
+                onTap: () => pickAndNext(() {
+                  months = m;
+                  if (freq != null && !_fits(freq!)) freq = null;
+                }),
               ),
           ],
         ),
@@ -275,9 +283,15 @@ class _WizardScreenState extends State<WizardScreen> {
             child: () {
               final n = scheduleDates(start, months!, f).length;
               final amt = splitAmounts(widget.goal, n).last;
+              final ok = _fits(f);
               return ChoiceTile(
                 title: f.label,
-                subtitle: n == 1 ? '1 cuota' : '$n cuotas',
+                subtitle: !ok
+                    ? 'Cuotas de menos de ${cop(minInstallment)}'
+                    : n == 1
+                    ? '1 cuota'
+                    : '$n cuotas',
+                enabled: ok,
                 trailing: cop(amt),
                 icon: switch (f) {
                   Frequency.daily => Icons.today_rounded,
@@ -290,6 +304,40 @@ class _WizardScreenState extends State<WizardScreen> {
                 onTap: () => pickAndNext(() => freq = f),
               );
             }(),
+          ),
+      ],
+    );
+  }
+
+  /// Una frecuencia sirve si cada cuota queda de al menos [minInstallment].
+  bool _fits(Frequency f) =>
+      widget.goal / scheduleDates(start, months!, f).length >= minInstallment;
+
+  Widget _modeStep(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    final n = scheduleDates(start, months!, freq!).length;
+    return _question(
+      context,
+      '¿Cómo quieres tus cuotas?',
+      '$n ${n == 1 ? 'cuota' : 'cuotas'} ${freq!.every} para llegar a '
+          '${cop(widget.goal)}.',
+      [
+        for (final m in SplitMode.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ModeCard(
+              mode: m,
+              amounts: splitAmounts(widget.goal, n, m),
+              selected: mode == m,
+              onTap: () => pickAndNext(() => mode = m),
+            ),
+          ),
+        if (n < 3)
+          Text(
+            'Con menos de 3 cuotas el modo balanceado alterna solo entre '
+            'una alta y una baja.',
+            style: t.bodySmall?.copyWith(color: p.faint),
           ),
       ],
     );
@@ -429,9 +477,11 @@ class _WizardScreenState extends State<WizardScreen> {
       goal: widget.goal,
       months: months!,
       frequency: freq!,
+      mode: mode!,
       start: start,
     );
-    final first = plan.installments.take(5).toList();
+    final balanced = mode == SplitMode.balanced;
+    final first = plan.installments.take(6).toList();
     final firstAmt = plan.installments.first.amount;
     return _question(context, 'Así queda tu plantilla', null, [
       PCard(
@@ -446,12 +496,28 @@ class _WizardScreenState extends State<WizardScreen> {
             Text(
               plan.count == 1
                   ? '1 cuota única'
-                  : '${plan.count} cuotas ${freq!.plural}',
+                  : '${plan.count} cuotas ${freq!.plural}'
+                        '${balanced ? ' · balanceadas' : ''}',
               style: t.labelMedium,
             ),
             const SizedBox(height: 4),
-            Text(cop(plan.amount), style: t.displaySmall),
-            if (firstAmt != plan.amount)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: CountUp(
+                (balanced ? plan.maxAmount : plan.amount).toDouble(),
+                format: (v) => balanced && plan.minAmount != plan.maxAmount
+                    ? '${cop(plan.minAmount)} – ${cop(v)}'
+                    : cop(v),
+                style: t.displaySmall,
+              ),
+            ),
+            if (balanced && plan.count > 2)
+              Text(
+                'Se repite: una alta, una baja y una intermedia.',
+                style: t.bodySmall,
+              )
+            else if (!balanced && firstAmt != plan.amount)
               Text(
                 'Las primeras cuotas son de ${cop(firstAmt)} para que la '
                 'suma dé exacta.',
@@ -461,6 +527,7 @@ class _WizardScreenState extends State<WizardScreen> {
             _kv(t, 'Meta', cop(plan.goal)),
             _kv(t, 'Plazo', termLabel(plan.months)),
             _kv(t, 'Frecuencia', freq!.label),
+            _kv(t, 'Cuotas', mode!.label),
             _kv(t, 'Primera cuota', _shortDate(plan.start)),
             _kv(t, 'Última cuota', _shortDate(plan.endDate)),
             _kv(
@@ -491,6 +558,16 @@ class _WizardScreenState extends State<WizardScreen> {
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(_shortDate(i.date), style: t.bodyMedium)),
+              if (balanced && plan.count > 2)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Text(
+                    const ['Alta', 'Baja', 'Media'][i.index % 3],
+                    style: t.labelMedium?.copyWith(
+                      color: [p.accent, p.info, p.muted][i.index % 3],
+                    ),
+                  ),
+                ),
               Text(cop(i.amount), style: t.titleSmall),
             ],
           ),

@@ -103,6 +103,8 @@ void main() {
     await snap(t, '43_ahorro_frecuencia');
     expect(find.text('5 cuotas'), findsOneWidget);
     await tap(t, find.text('Semanal'));
+    await snap(t, '43b_ahorro_modo');
+    await tap(t, find.text('Cuotas iguales'));
     await tap(t, find.text('Miércoles'));
     await snap(t, '44_ahorro_dia_y_alarma');
     await tap(t, find.text('Siguiente'));
@@ -116,6 +118,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
     }
     expect(s.plans.single.count, 5);
+    expect(s.plans.single.amount, 200000);
     expect(
       find.text(
         '¡Plantilla creada! Marca cada casilla cuando hagas tu '
@@ -123,7 +126,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(s.plans.single.amount, 200000);
     // Marca la primera casilla de la plantilla.
     await t.runAsync(() async {
       await t.ensureVisible(find.text('\$200 mil').first);
@@ -134,6 +136,49 @@ void main() {
     expect(s.plans.single.saved, 200000);
     expect((s.scheduler as NoopScheduler).last.length, 4);
     await snap(t, '46_ahorro_plantilla_nueva');
+  });
+
+  testWidgets('meta escrita: 3.500.000 balanceado', (t) async {
+    final s = await state(t, withPlans: false);
+    await app(t, s, phone);
+    await t.enterText(find.byKey(const ValueKey('meta')), '3500000');
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('3.500.000'), findsWidgets);
+    await snap(t, '39_ahorro_meta_escrita');
+    await tap(t, find.text('Armar mi plan de 3,5 millones'));
+    await tap(t, find.text('6 meses'));
+    await tap(t, find.text('Quincenal'));
+    await tap(t, find.text('Modo balanceado'));
+    await tap(t, find.text('Hoy'));
+    await tap(t, find.text('Siguiente'));
+    await snap(t, '45b_ahorro_resumen_balanceado');
+    await t.runAsync(() async {
+      await t.tap(find.text('Crear mi plantilla'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+    }
+    final p = s.plans.single;
+    expect(p.goal, 3500000);
+    expect(p.mode, SplitMode.balanced);
+    expect(p.installments.fold(0, (a, i) => a + i.amount), 3500000);
+    expect(p.maxAmount, greaterThan(p.minAmount));
+  });
+
+  testWidgets('sin desbordes en ningún ancho', (t) async {
+    final s = await state(t);
+    for (final w in [320.0, 390.0, 600.0, 700.0, 711.0, 760.0, 900.0, 1192.0]) {
+      await app(t, s, Size(w, 1600));
+      expect(t.takeException(), isNull, reason: 'inicio $w');
+      await tap(t, find.text('\$5.000.000'));
+      expect(t.takeException(), isNull, reason: 'plazo $w');
+      await tap(t, find.text('2 años'));
+      expect(t.takeException(), isNull, reason: 'frecuencia $w');
+      await tap(t, find.text('Diario'));
+      expect(t.takeException(), isNull, reason: 'modo $w');
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('detalle: plantilla que se llena', (t) async {

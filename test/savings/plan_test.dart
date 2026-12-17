@@ -123,4 +123,46 @@ void main() {
     await s2.delete(s2.plans.single);
     expect(s2.plans, isEmpty);
   });
+
+  test('modo balanceado: alta, baja, intermedia y suma exacta', () {
+    final a = splitAmounts(1000000, 6, SplitMode.balanced);
+    expect(a.fold(0, (x, y) => x + y), 1000000);
+    expect(a[0] > a[2] && a[2] > a[1], isTrue);
+    expect(a[3] > a[5] && a[5] > a[4], isTrue);
+    expect(a.every((v) => v % 100 == 0), isTrue);
+    for (final g in [3500000, 6000000, 7000000, 1234567, 10000]) {
+      for (final n in [1, 2, 3, 5, 31, 731]) {
+        for (final m in SplitMode.values) {
+          final x = splitAmounts(g, n, m);
+          expect(x.length, n);
+          expect(x.fold(0, (p, q) => p + q), g, reason: '$g $n $m');
+        }
+      }
+    }
+  });
+
+  test('meta escrita por el usuario', () {
+    expect(parseGoal('3.500.000'), 3500000);
+    expect(parseGoal('\$ 6000000'), 6000000);
+    expect(parseGoal(''), isNull);
+    expect(goalLabel(3500000), '3,5 millones');
+    expect(goalLabel(7000000), '7 millones');
+    expect(goalLabel(1234567), '\$1.234.567');
+    final p = SavingsPlan(
+      id: 1,
+      goal: 3500000,
+      months: 12,
+      frequency: Frequency.monthly,
+      mode: SplitMode.balanced,
+      start: DateTime(2027, 1, 1),
+    );
+    expect(p.count, 12);
+    expect(p.saved, 0);
+    final back = SavingsPlan.fromJson(p.toJson());
+    expect(back.mode, SplitMode.balanced);
+    expect(
+      back.installments.map((i) => i.amount).toList(),
+      p.installments.map((i) => i.amount).toList(),
+    );
+  });
 }

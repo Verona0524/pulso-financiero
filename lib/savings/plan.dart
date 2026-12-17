@@ -86,15 +86,58 @@ List<DateTime> scheduleDates(DateTime start, int months, Frequency f) {
   return out;
 }
 
-/// Reparte [goal] en [n] cuotas redondeadas a múltiplos de 100 pesos. Las
-/// primeras cuotas absorben la diferencia para que la suma sea exacta y
-/// ninguna cuota difiera de otra en más de 100 pesos.
-List<int> splitAmounts(int goal, int n) {
+/// Cómo se reparten las cuotas.
+enum SplitMode {
+  /// Todas iguales (las primeras pueden llevar 100 pesos más).
+  equal('Cuotas iguales', 'Siempre la misma cuota'),
+
+  /// Patrón alta, baja, intermedia que se repite.
+  balanced('Modo balanceado', 'Una alta, una baja y una intermedia');
+
+  final String label;
+  final String hint;
+  const SplitMode(this.label, this.hint);
+}
+
+/// Pesos del modo balanceado: alta, baja, intermedia.
+const balancedWeights = [1.3, 0.7, 1.0];
+
+/// Mínimo de una cuota para que la plantilla tenga sentido.
+const minInstallment = 1000;
+
+/// Meta mínima y máxima que se puede escribir.
+const minGoal = 10000;
+const maxGoal = 2000000000;
+
+/// Reparte [goal] en [n] cuotas en múltiplos de 100 pesos que suman la meta
+/// exacta (si la meta no es múltiplo de 100, la diferencia va en la primera).
+/// En [SplitMode.equal] ninguna cuota difiere de otra en más de 100 pesos; en
+/// [SplitMode.balanced] siguen el patrón alta, baja, intermedia.
+List<int> splitAmounts(int goal, int n, [SplitMode mode = SplitMode.equal]) {
   if (n <= 0) return const [];
-  final units = (goal / 100).round(); // en múltiplos de 100
-  final base = units ~/ n;
-  final extra = units - base * n;
-  return [for (var i = 0; i < n; i++) (base + (i < extra ? 1 : 0)) * 100];
+  final units = goal ~/ 100;
+  final rest = goal - units * 100;
+  final weights = [
+    for (var i = 0; i < n; i++)
+      mode == SplitMode.equal ? 1.0 : balancedWeights[i % 3],
+  ];
+  final total = weights.fold(0.0, (a, b) => a + b);
+  final exact = [for (final w in weights) units * w / total];
+  final out = [for (final e in exact) e.floor()];
+  var left = units - out.fold(0, (a, b) => a + b);
+  // Las unidades sobrantes van a las cuotas con mayor parte decimal (en
+  // empate, a las primeras).
+  final order = List.generate(n, (i) => i)
+    ..sort((a, b) {
+      final c = (exact[b] - out[b]).compareTo(exact[a] - out[a]);
+      return c != 0 ? c : a.compareTo(b);
+    });
+  for (var k = 0; left > 0; k = (k + 1) % n, left--) {
+    out[order[k]]++;
+  }
+  final amounts = [for (final u in out) u * 100];
+  amounts[0] += rest;
+  return amounts;
 }
 
 /// Recordatorio a las [hour]:[minute] del día de cada cuota.
@@ -103,6 +146,7 @@ class SavingsPlan {
   final int goal;
   final int months;
   final Frequency frequency;
+  final SplitMode mode;
   final DateTime start;
   final DateTime createdAt;
   bool remindersOn;
@@ -117,6 +161,7 @@ class SavingsPlan {
     required this.goal,
     required this.months,
     required this.frequency,
+    this.mode = SplitMode.equal,
     required DateTime start,
     DateTime? createdAt,
     this.remindersOn = true,
@@ -129,7 +174,7 @@ class SavingsPlan {
 
   late final List<Installment> installments = () {
     final dates = scheduleDates(start, months, frequency);
-    final amounts = splitAmounts(goal, dates.length);
+    final amounts = splitAmounts(goal, dates.length, mode);
     return [
       for (var i = 0; i < dates.length; i++)
         Installment(i, dates[i], amounts[i]),
@@ -140,6 +185,13 @@ class SavingsPlan {
 
   /// Cuota típica (la más frecuente; las primeras pueden tener 100 más).
   int get amount => installments.isEmpty ? 0 : installments.last.amount;
+
+  int get minAmount => installments.isEmpty
+      ? 0
+      : installments.map((i) => i.amount).reduce((a, b) => a < b ? a : b);
+  int get maxAmount => installments.isEmpty
+      ? 0
+      : installments.map((i) => i.amount).reduce((a, b) => a > b ? a : b);
 
   DateTime get endDate => installments.isEmpty ? start : installments.last.date;
 
@@ -174,6 +226,7 @@ class SavingsPlan {
     'goal': goal,
     'months': months,
     'frequency': frequency.name,
+    'mode': mode.name,
     'start': start.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
     'remindersOn': remindersOn,
@@ -187,6 +240,9 @@ class SavingsPlan {
     goal: j['goal'] as int,
     months: j['months'] as int,
     frequency: Frequency.values.byName(j['frequency'] as String),
+    mode:
+        SplitMode.values.where((m) => m.name == j['mode']).firstOrNull ??
+        SplitMode.equal,
     start: DateTime.parse(j['start'] as String),
     createdAt: DateTime.tryParse('${j['createdAt']}'),
     remindersOn: j['remindersOn'] as bool? ?? true,
@@ -205,11 +261,22 @@ String cop(num v) {
   return '${v < 0 ? '-' : ''}\$$s';
 }
 
-/// "1 millón", "20 millones"
+/// "1 millón", "20 millones", "3,5 millones"; otras cifras, en pesos.
 String goalLabel(int goal) {
-  if (goal % 1000000 == 0) {
-    final m = goal ~/ 1000000;
-    return m == 1 ? '1 millón' : '$m millones';
+  if (goal == 1000000) return '1 millón';
+  if (goal >= 1000000 && goal % 100000 == 0) {
+    final m = goal / 1000000;
+    final txt = m == m.roundToDouble()
+        ? m.toStringAsFixed(0)
+        : m.toStringAsFixed(1).replaceAll('.', ',');
+    return '$txt millones';
   }
   return cop(goal);
+}
+
+/// Lee una cifra escrita por el usuario: "3.500.000", "3500000", "\$6.000.000".
+int? parseGoal(String text) {
+  final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty || digits.length > 12) return null;
+  return int.parse(digits);
 }

@@ -166,6 +166,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   ),
                   Text(
                     '${plan.frequency.label} · ${termLabel(plan.months)} · '
+                    '${plan.mode == SplitMode.balanced ? 'balanceado · ' : ''}'
                     'hasta ${plan.endDate.day} ${monthShort(plan.endDate)} '
                     '${plan.endDate.year}',
                     style: t.bodySmall,
