@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'format.dart';
+import 'motion.dart';
 import 'theme.dart';
+import '../i18n.dart';
 
 /// Tarjeta base: superficie con borde fino y esquinas suaves.
 class PCard extends StatelessWidget {
@@ -24,8 +27,8 @@ class PCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final r = BorderRadius.circular(20);
-    return Material(
+    final r = BorderRadius.circular(28);
+    final card = Material(
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
@@ -41,6 +44,8 @@ class PCard extends StatelessWidget {
         ),
       ),
     );
+    // Al tocar, la tarjeta se hunde un poco.
+    return onTap == null ? card : Pressable(onTap: onTap, child: card);
   }
 }
 
@@ -102,7 +107,7 @@ class ChangePill extends StatelessWidget {
         : v < 0
         ? Icons.arrow_drop_down_rounded
         : Icons.remove_rounded;
-    final txt = '${v.abs().toStringAsFixed(2).replaceAll('.', ',')}$suffix';
+    final txt = '${fmtNum(v.abs())}$suffix';
     return Container(
       padding: EdgeInsets.fromLTRB(2, compact ? 1 : 3, 8, compact ? 1 : 3),
       decoration: BoxDecoration(
@@ -344,43 +349,74 @@ class Segmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    final reduce = reduceMotion(context);
+    // El fondo de la opción elegida se desliza de una a otra.
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: p.surface2,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(99),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(i),
-                behavior: HitTestBehavior.opaque,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  alignment: Alignment.center,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth / labels.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: reduce
+                    ? Duration.zero
+                    : const Duration(milliseconds: 320),
+                curve: kEase,
+                left: w * index,
+                width: w,
+                top: 0,
+                bottom: 0,
+                child: Container(
                   decoration: BoxDecoration(
-                    color: i == index ? p.surface : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    border: i == index ? Border.all(color: p.border) : null,
-                  ),
-                  child: Text(
-                    labels[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: i == index ? p.text : p.muted,
-                    ),
+                    color: p.accent,
+                    borderRadius: BorderRadius.circular(99),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.accent.withValues(alpha: 0.28),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-        ],
+              Row(
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => onChanged(i),
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 200),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: i == index ? Colors.white : p.muted,
+                            ),
+                            child: Text(
+                              labels[i],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -476,7 +512,10 @@ class ErrorNote extends StatelessWidget {
             ),
           ),
           if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Reintentar')),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(tr('Reintentar', 'Retry')),
+            ),
         ],
       ),
     );

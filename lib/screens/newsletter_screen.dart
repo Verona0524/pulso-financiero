@@ -10,6 +10,7 @@ import '../ui/theme.dart';
 import 'newsletter_company_screen.dart';
 import 'newsletter_editor_screen.dart';
 import 'newsletter_subscribe_screen.dart';
+import '../i18n.dart';
 
 /// Sección pública "Newsletter": edición de la semana, archivo y suscripción.
 class NewsletterScreen extends StatefulWidget {
@@ -39,7 +40,7 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.mail_outline_rounded),
-                title: const Text('Suscribirme por correo'),
+                title: Text(tr('Suscribirme por correo', 'Subscribe by email')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openSubscribe();
@@ -47,9 +48,12 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.edit_note_rounded),
-                title: const Text('Modo editor'),
-                subtitle: const Text(
-                  'Importar ediciones aprobadas, verlas en vista previa y publicarlas.',
+                title: Text(tr('Modo editor', 'Editor mode')),
+                subtitle: Text(
+                  tr(
+                    'Importar ediciones aprobadas, verlas en vista previa y publicarlas.',
+                    'Import approved editions, preview and publish them.',
+                  ),
                 ),
                 value: news.editorMode,
                 onChanged: news.setEditorMode,
@@ -98,7 +102,10 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
                                 Text('Newsletter', style: t.headlineLarge),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'El dólar y 3 acciones para estudiar cada semana',
+                                  tr(
+                                    'El dólar y 3 acciones para estudiar cada semana',
+                                    'The dollar and 3 stocks to study every week',
+                                  ),
                                   style: t.bodySmall,
                                 ),
                               ],
@@ -115,7 +122,7 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
                               ),
                             ),
                           IconButton(
-                            tooltip: 'Más opciones',
+                            tooltip: tr('Más opciones', 'More options'),
                             onPressed: _openMenu,
                             icon: const Icon(Icons.more_horiz_rounded),
                           ),
@@ -124,23 +131,25 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
                     ),
                     if (news.error != null && !news.loading)
                       ErrorNote(
-                        'No se pudo actualizar la newsletter',
+                        tr(
+                          'No se pudo actualizar la newsletter',
+                          'Couldn\'t update the newsletter',
+                        ),
                         detail: news.error,
                         onRetry: news.refresh,
                       ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: Segmented(
-                        labels: const ['Esta semana', 'Archivo'],
+                        labels: [
+                          tr('Esta semana', 'This week'),
+                          tr('Archivo', 'Archive'),
+                        ],
                         index: tab,
                         onChanged: (i) => setState(() => tab = i),
                       ),
                     ),
                     if (tab == 0) ...[
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-                        child: AdvertenciaCard(),
-                      ),
                       if (actual == null)
                         _Empty(editor: news.editorMode, onEditor: _openEditor)
                       else
@@ -151,6 +160,11 @@ class _NewsletterScreenState extends State<NewsletterScreen> {
                           email: news.subscribedEmail,
                           onTap: _openSubscribe,
                         ),
+                      ),
+                      // El aviso legal va al final, después del contenido.
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 20, 16, 0),
+                        child: AdvertenciaCard(),
                       ),
                     ] else
                       _Archive(
@@ -186,10 +200,19 @@ class _Empty extends StatelessWidget {
           children: [
             Icon(Icons.newspaper_rounded, size: 40, color: p.faint),
             const SizedBox(height: 12),
-            Text('Aún no hay ediciones publicadas', style: t.titleMedium),
+            Text(
+              tr(
+                'Aún no hay ediciones publicadas',
+                'No editions published yet',
+              ),
+              style: t.titleMedium,
+            ),
             const SizedBox(height: 6),
             Text(
-              'Suscríbete y te avisamos por correo cuando salga la primera.',
+              tr(
+                'Suscríbete y te avisamos por correo cuando salga la primera.',
+                'Subscribe and we\'ll email you when the first one is out.',
+              ),
               style: t.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -197,7 +220,7 @@ class _Empty extends StatelessWidget {
               const SizedBox(height: 14),
               FilledButton.tonal(
                 onPressed: onEditor,
-                child: const Text('Importar una edición'),
+                child: Text(tr('Importar una edición', 'Import an edition')),
               ),
             ],
           ],
@@ -234,15 +257,21 @@ class _SubscribeCta extends StatelessWidget {
               children: [
                 Text(
                   email == null
-                      ? 'Recíbela en tu correo'
-                      : 'Suscripción enviada',
+                      ? tr('Recíbela en tu correo', 'Get it by email')
+                      : tr('Suscripción enviada', 'Subscription sent'),
                   style: t.titleMedium,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   email == null
-                      ? 'Gratis, cada semana. Te puedes dar de baja cuando quieras.'
-                      : 'Revisa $email para confirmarla.',
+                      ? tr(
+                          'Gratis, cada semana. Te puedes dar de baja cuando quieras.',
+                          'Free, every week. Unsubscribe anytime.',
+                        )
+                      : tr(
+                          'Revisa $email para confirmarla.',
+                          'Check $email to confirm it.',
+                        ),
                   style: t.bodySmall,
                 ),
               ],
@@ -278,9 +307,12 @@ class _Archive extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: TextField(
             onChanged: onQuery,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               prefixIcon: Icon(Icons.search_rounded),
-              hintText: 'Buscar por empresa, ticker o fecha',
+              hintText: tr(
+                'Buscar por empresa, ticker o fecha',
+                'Search by company, ticker or date',
+              ),
             ),
           ),
         ),
@@ -289,8 +321,14 @@ class _Archive extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             child: Text(
               hasAny
-                  ? 'Ninguna edición coincide con "$query".'
-                  : 'Las ediciones anteriores aparecerán aquí.',
+                  ? tr(
+                      'Ninguna edición coincide con "$query".',
+                      'No edition matches "$query".',
+                    )
+                  : tr(
+                      'Las ediciones anteriores aparecerán aquí.',
+                      'Past editions will appear here.',
+                    ),
               style: t.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -376,7 +414,7 @@ class EdicionScreen extends StatelessWidget {
     final p = context.pal;
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(banner ?? 'Edición')),
+      appBar: AppBar(title: Text(banner ?? tr('Edición', 'Edition'))),
       bottomNavigationBar: bottom,
       body: ContentWidth(
         max: 820,
@@ -431,7 +469,10 @@ class EdicionView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'EDICIÓN DEL ${fechaEdicion(e.fecha).toUpperCase()}',
+                tr(
+                  'EDICIÓN DEL ${fechaEdicion(e.fecha).toUpperCase()}',
+                  'EDITION OF ${fechaEdicion(e.fecha).toUpperCase()}',
+                ),
                 style: t.labelSmall?.copyWith(color: p.accent),
               ),
               const SizedBox(height: 8),
@@ -450,7 +491,7 @@ class EdicionView extends StatelessWidget {
 
         // La semana en 3 líneas
         if (e.semanaEn3Lineas.isNotEmpty) ...[
-          const SectionHeader('La semana en 3 líneas'),
+          SectionHeader(tr('La semana en 3 líneas', 'The week in 3 lines')),
           pad(
             PCard(
               child: Column(
@@ -562,7 +603,13 @@ class EdicionView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Qué significa para ti', style: t.titleSmall),
+                          Text(
+                            tr(
+                              'Qué significa para ti',
+                              'What it means for you',
+                            ),
+                            style: t.titleSmall,
+                          ),
                           const SizedBox(height: 4),
                           BoldText(e.dolar.queSignifica, style: t.bodyMedium),
                         ],

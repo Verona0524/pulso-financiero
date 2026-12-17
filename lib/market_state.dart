@@ -22,6 +22,22 @@ const stockNames = {
   'AVAL': 'Grupo Aval (ADR)',
 };
 
+/// Opciones para los 2 favoritos del Resumen de Mercados: dólar, Bitcoin,
+/// índices y materias primas (símbolos de Yahoo Finance). También se puede
+/// elegir cualquier acción con el buscador.
+const summaryOptions = <String, (String es, String en, String badge)>{
+  'USD-COP': ('Dólar en Colombia', 'US dollar in Colombia', 'USD'),
+  'BTC-USD': ('Bitcoin', 'Bitcoin', 'BTC'),
+  '^IXIC': ('Nasdaq', 'Nasdaq', 'NDQ'),
+  '^GSPC': ('S&P 500', 'S&P 500', 'SPX'),
+  '^DJI': ('Dow Jones', 'Dow Jones', 'DJI'),
+  '^RUT': ('Russell 2000', 'Russell 2000', 'RUT'),
+  'ETH-USD': ('Ethereum', 'Ethereum', 'ETH'),
+  'GC=F': ('Oro', 'Gold', 'ORO'),
+  'CL=F': ('Petróleo WTI', 'WTI crude oil', 'WTI'),
+  'EURUSD=X': ('Euro / dólar', 'Euro / US dollar', 'EUR'),
+};
+
 /// Acciones en la lista en vivo (una consulta por acción cada 10 s). La
 /// fuente no pide clave, pero conviene no saturarla.
 const maxStocks = 20;
@@ -33,6 +49,25 @@ class MarketState extends ChangeNotifier {
     : api = api ?? MarketApi();
 
   List<String> symbols = List.of(defaultStocks);
+
+  /// Los 2 favoritos que el usuario ve en Mercados › Resumen.
+  List<String> summary = ['USD-COP', 'BTC-USD'];
+
+  /// Cambia uno de los 2 favoritos ([slot] 0 o 1).
+  Future<void> setSummary(int slot, String key) async {
+    final next = List.of(summary);
+    final other = next[1 - slot];
+    if (other == key) next[1 - slot] = next[slot]; // intercambia
+    next[slot] = key;
+    summary = next;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('summary', summary);
+    tick();
+  }
+
+  /// Favoritos que no son el dólar ni Bitcoin: se consultan como acciones.
+  Iterable<String> get _summaryQuotes =>
+      summary.where((s) => s != 'USD-COP' && s != 'BTC-USD');
   final Map<String, Quote> quotes = {};
   final Map<String, List<double>> history = {}; // Últimos ticks (gráfico)
   final Map<String, double> sessionStart = {}; // Precio al abrir la app
@@ -51,6 +86,8 @@ class MarketState extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     symbols = prefs.getStringList('stocks') ?? symbols;
+    final sm = prefs.getStringList('summary');
+    if (sm != null && sm.length == 2) summary = sm;
     notifyListeners();
   }
 
@@ -82,7 +119,8 @@ class MarketState extends ChangeNotifier {
         if (fxStart.isEmpty) fxStart = Map.of(r);
         return Quote('USD-COP', r['COP'] ?? 0, api.clock());
       },
-      for (final s in {...symbols, ?detailSymbol}) s: () => api.stock(s),
+      for (final s in {...symbols, ..._summaryQuotes, ?detailSymbol})
+        s: () => api.stock(s),
     };
     // La TRM oficial cambia una vez al día: basta con pedirla cada 10 min.
     final now = DateTime.now();

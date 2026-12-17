@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show SizedBox;
 import 'package:http/http.dart' as http;
@@ -154,11 +156,22 @@ void main() {
       await state.init();
       await market.init();
     });
+    // Pantalla alta: Inicio ahora abre con la tarjeta grande del dólar.
+    tester.view.physicalSize = const ui.Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      PulsoApp(state: state, market: market, news: NewsletterState()),
+      PulsoApp(
+        state: state,
+        market: market,
+        news: NewsletterState(),
+        askLanguage: false,
+      ),
     );
     await tester.runAsync(() => market.tick());
     await tester.pump();
+    // Los números cuentan hasta su valor al aparecer.
+    await tester.pump(const Duration(seconds: 2));
     expect(find.textContaining('Colombia'), findsWidgets);
     // Noviembre llega del comunicado del DANE (6,62%), no del BIS.
     expect(find.text('6,62%'), findsWidgets);

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../i18n.dart';
+
 /// Una cotización en un momento dado.
 class Quote {
   final String symbol;
@@ -293,16 +295,25 @@ class MarketApi {
 /// 1D = el día (cada 5 minutos, se ve hora a hora), 1S = días de la semana,
 /// 1M = días del mes, 6M = días, 1A = meses, 5A = semanas, Máx = meses.
 enum ChartRange {
-  dia('1D', '1d', '5m', 'hoy'),
-  semana('1S', '5d', '1d', 'en la semana'),
-  mes('1M', '1mo', '1d', 'en el mes'),
-  seisMeses('6M', '6mo', '1d', 'en 6 meses'),
-  anio('1A', '1y', '1mo', 'en el año'),
-  cincoAnios('5A', '5y', '1wk', 'en 5 años'),
-  max('Máx', 'max', '1mo', 'desde que cotiza');
+  dia('1D', '1D', '1d', '5m', 'hoy', 'today'),
+  semana('1S', '1W', '5d', '1d', 'en la semana', 'this week'),
+  mes('1M', '1M', '1mo', '1d', 'en el mes', 'this month'),
+  seisMeses('6M', '6M', '6mo', '1d', 'en 6 meses', 'in 6 months'),
+  anio('1A', '1Y', '1y', '1mo', 'en el año', 'this year'),
+  cincoAnios('5A', '5Y', '5y', '1wk', 'en 5 años', 'in 5 years'),
+  max('Máx', 'Max', 'max', '1mo', 'desde que cotiza', 'since listing');
 
-  final String label, range, interval, changeLabel;
-  const ChartRange(this.label, this.range, this.interval, this.changeLabel);
+  final String _label, _labelEn, range, interval, _change, _changeEn;
+  const ChartRange(
+    this._label,
+    this._labelEn,
+    this.range,
+    this.interval,
+    this._change,
+    this._changeEn,
+  );
+  String get label => tr(_label, _labelEn);
+  String get changeLabel => tr(_change, _changeEn);
 }
 
 class StockMatch {
@@ -314,9 +325,11 @@ class StockMatch {
 /// Si [usdBase] es true el par es USD/XXX; si no, XXX/USD.
 class FxPair {
   final String code;
-  final String name;
+  final String _name;
   final bool usdBase;
-  const FxPair(this.code, this.name, {this.usdBase = true});
+  const FxPair(this.code, this._name, {this.usdBase = true});
+
+  String get name => tr(_name, _fxEn[code] ?? _name);
   String get label => usdBase ? 'USD/$code' : '$code/USD';
   double? priceFrom(Map<String, double> rates) {
     final r = rates[code];
@@ -324,6 +337,22 @@ class FxPair {
     return usdBase ? r : 1 / r;
   }
 }
+
+const _fxEn = {
+  'COP': 'Colombian peso',
+  'EUR': 'Euro',
+  'GBP': 'British pound',
+  'JPY': 'Japanese yen',
+  'CHF': 'Swiss franc',
+  'CAD': 'Canadian dollar',
+  'AUD': 'Australian dollar',
+  'CNY': 'Chinese yuan',
+  'MXN': 'Mexican peso',
+  'BRL': 'Brazilian real',
+  'CLP': 'Chilean peso',
+  'PEN': 'Peruvian sol',
+  'ARS': 'Argentine peso',
+};
 
 /// Pares forex que se muestran (principales y de América Latina).
 const fxPairs = <FxPair>[

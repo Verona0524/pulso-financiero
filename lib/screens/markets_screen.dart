@@ -7,6 +7,7 @@ import '../market_state.dart';
 import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
+import '../i18n.dart';
 import '../ui/theme.dart';
 import 'stock_detail_screen.dart';
 
@@ -40,16 +41,19 @@ class _MarketsScreenState extends State<MarketsScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text('Mercados', style: t.headlineLarge),
+                          child: Text(
+                            tr('Mercados', 'Markets'),
+                            style: t.headlineLarge,
+                          ),
                         ),
                         LiveDot(active: m.running),
                         const SizedBox(width: 6),
                         Text(
                           upd == null
-                              ? 'Conectando…'
+                              ? tr('Conectando…', 'Connecting…')
                               : m.running
-                              ? 'En vivo · ${hhmmss(upd)}'
-                              : 'Pausado',
+                              ? '${tr('En vivo', 'Live')} · ${hhmmss(upd)}'
+                              : tr('Pausado', 'Paused'),
                           style: t.labelMedium?.copyWith(fontFeatures: tabular),
                         ),
                       ],
@@ -58,7 +62,11 @@ class _MarketsScreenState extends State<MarketsScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: Segmented(
-                      labels: const ['Resumen', 'Acciones', 'Forex'],
+                      labels: [
+                        tr('Resumen', 'Overview'),
+                        tr('Acciones', 'Stocks'),
+                        'Forex',
+                      ],
                       index: tab,
                       onChanged: (i) => setState(() => tab = i),
                     ),
@@ -77,65 +85,140 @@ class _MarketsScreenState extends State<MarketsScreen> {
 class _Summary extends StatelessWidget {
   final MarketState m;
   const _Summary(this.m);
-  @override
-  Widget build(BuildContext context) {
+
+  /// Tarjeta de uno de los 2 favoritos.
+  Widget _card(BuildContext context, int slot, String key) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
     final btc = m.quotes['BTC-USD'];
     final cop = m.quotes['USD-COP'];
     final trm = m.quotes['TRM'];
+    void change() => _pickFavorite(context, m, slot);
+    if (key == 'USD-COP') {
+      return _HeroQuote(
+        onChange: change,
+        badge: SymbolBadge('USD', color: p.up),
+        title: tr('Dólar en Colombia', 'US dollar in Colombia'),
+        subtitle: tr('USD/COP · mercado', 'USD/COP · market'),
+        value: cop == null ? null : '\$${fmtNum(cop.price)}',
+        change: m.dayChangePct('USD-COP'),
+        history: m.history['USD-COP'],
+        hourly: m.dayChart('USD-COP'),
+        format: fmtCop,
+        error: m.errors['FX'],
+        footer: trm == null
+            ? null
+            : Row(
+                children: [
+                  Icon(Icons.verified_outlined, size: 16, color: p.info),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'TRM oficial: \$${fmtNum(trm.price)} · vigente desde ${trm.time.day} ${monthShort(trm.time)}',
+                        'Official TRM: \$${fmtNum(trm.price)} · since ${monthShort(trm.time)} ${trm.time.day}',
+                      ),
+                      style: t.bodySmall?.copyWith(fontFeatures: tabular),
+                    ),
+                  ),
+                ],
+              ),
+      );
+    }
+    if (key == 'BTC-USD') {
+      return _HeroQuote(
+        onChange: change,
+        badge: const SymbolBadge('BTC', color: Color(0xFFF7931A)),
+        title: 'Bitcoin',
+        subtitle: 'BTC/USD',
+        value: btc == null ? null : 'US\$${fmtNum(btc.price)}',
+        change: m.dayChangePct('BTC-USD'),
+        history: m.history['BTC-USD'],
+        hourly: m.dayChart('BTC-USD'),
+        format: fmtUsd,
+        error: m.errors['BTC-USD'],
+        footer: btc == null || cop == null
+            ? null
+            : Text(
+                '${tr('En pesos', 'In pesos')}: '
+                '\$${fmtNum(btc.price * cop.price, dec: 0)}',
+                style: t.bodySmall?.copyWith(fontFeatures: tabular),
+              ),
+      );
+    }
+    // Índices, materias primas o cualquier acción.
+    final q = m.quotes[key];
+    final opt = summaryOptions[key];
+    final index = key.startsWith('^');
+    final fx = key.endsWith('=X');
+    String fmt(double v) => index
+        ? fmtNum(v)
+        : fx
+        ? fmtNum(v, dec: 4)
+        : 'US\$${fmtNum(v)}';
+    return _HeroQuote(
+      onChange: change,
+      badge: SymbolBadge(opt?.$3 ?? key, color: p.accent),
+      title: opt == null ? (stockNames[key] ?? key) : tr(opt.$1, opt.$2),
+      subtitle: index
+          ? tr('Índice · puntos', 'Index · points')
+          : '$key · ${tr('hoy', 'today')}',
+      value: q == null ? null : fmt(q.price),
+      change: q?.changePct,
+      history: m.history[key],
+      format: fmt,
+      error: m.errors[key],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        _HeroQuote(
-          badge: const SymbolBadge('USD', color: Color(0xFF3DDC97)),
-          title: 'Dólar en Colombia',
-          subtitle: 'USD/COP · mercado',
-          value: cop == null ? null : '\$${fmtNum(cop.price)}',
-          change: m.dayChangePct('USD-COP'),
-          history: m.history['USD-COP'],
-          hourly: m.dayChart('USD-COP'),
-          format: fmtCop,
-          error: m.errors['FX'],
-          footer: trm == null
-              ? null
-              : Row(
-                  children: [
-                    Icon(Icons.verified_outlined, size: 16, color: p.info),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'TRM oficial: \$${fmtNum(trm.price)} · vigente desde ${trm.time.day} ${monthShort(trm.time)}',
-                        style: t.bodySmall?.copyWith(fontFeatures: tabular),
-                      ),
-                    ),
-                  ],
-                ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+          child: Text(
+            tr(
+              'Tus 2 favoritos. Toca el botón de flechas en cada tarjeta para cambiarlo '
+                  '(Nasdaq, S&P 500, oro, una acción…).',
+              'Your 2 favorites. Tap the arrows button on a card to change it '
+                  '(Nasdaq, S&P 500, gold, a stock…).',
+            ),
+            style: t.bodySmall,
+          ),
         ),
-        const SizedBox(height: 12),
-        _HeroQuote(
-          badge: const SymbolBadge('BTC', color: Color(0xFFF7931A)),
-          title: 'Bitcoin',
-          subtitle: 'BTC/USD',
-          value: btc == null ? null : 'US\$${fmtNum(btc.price)}',
-          change: m.dayChangePct('BTC-USD'),
-          history: m.history['BTC-USD'],
-          hourly: m.dayChart('BTC-USD'),
-          format: fmtUsd,
-          error: m.errors['BTC-USD'],
-          footer: btc == null || cop == null
-              ? null
-              : Text(
-                  'En pesos: \$${fmtNum(btc.price * cop.price, dec: 0)}',
-                  style: t.bodySmall?.copyWith(fontFeatures: tabular),
-                ),
+        LayoutBuilder(
+          builder: (context, box) {
+            final a = _card(context, 0, m.summary[0]);
+            final b = _card(context, 1, m.summary[1]);
+            if (box.maxWidth >= 900) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: a),
+                  const SizedBox(width: 16),
+                  Expanded(child: b),
+                ],
+              );
+            }
+            return Column(children: [a, const SizedBox(height: 12), b]);
+          },
         ),
         const SizedBox(height: 16),
         Text(
-          'Gráficas por hora de las últimas 24 horas; el último punto es el '
-          'precio en vivo, que se actualiza cada 10 segundos con la app '
-          'abierta. La variación es de 24 horas. Precios de referencia; tu '
-          'banco o casa de cambio pueden usar otros.',
+          tr(
+            'Dólar y Bitcoin: gráficas por hora de las últimas 24 horas. '
+                'Índices y acciones: el día de hoy. Se actualiza cada 10 '
+                'segundos con la app abierta. Precios de referencia; tu '
+                'banco o casa de cambio pueden usar otros.',
+            'Dollar and Bitcoin: hourly charts for the last 24 hours. '
+                'Indices and stocks: today. Updates every 10 seconds while '
+                'the app is open. Reference prices; your bank or exchange '
+                'may use others.',
+          ),
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),
@@ -143,6 +226,83 @@ class _Summary extends StatelessWidget {
     );
   }
 }
+
+/// Hoja para elegir uno de los 2 favoritos del Resumen.
+Future<void> _pickFavorite(BuildContext context, MarketState m, int slot) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: context.pal.surface,
+      builder: (sheet) {
+        final t = Theme.of(sheet).textTheme;
+        final p = sheet.pal;
+        final current = m.summary[slot];
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheet).height * 0.8,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Text(
+                    tr(
+                      'Elige tu favorito ${slot + 1}',
+                      'Choose favorite ${slot + 1}',
+                    ),
+                    style: t.headlineSmall,
+                  ),
+                ),
+                for (final e in summaryOptions.entries)
+                  ListTile(
+                    key: ValueKey('fav-${e.key}'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    leading: SymbolBadge(
+                      e.value.$3,
+                      color: e.key == current ? p.accent : null,
+                    ),
+                    title: Text(
+                      tr(e.value.$1, e.value.$2),
+                      style: t.titleSmall,
+                    ),
+                    trailing: e.key == current
+                        ? Icon(Icons.check_circle_rounded, color: p.accent)
+                        : null,
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      m.setSummary(slot, e.key);
+                    },
+                  ),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  leading: Icon(Icons.search_rounded, color: p.accent),
+                  title: Text(
+                    tr('Buscar una acción…', 'Search a stock…'),
+                    style: t.titleSmall,
+                  ),
+                  onTap: () async {
+                    Navigator.of(sheet).pop();
+                    final s = await showSearch(
+                      context: context,
+                      delegate: StockSearchDelegate(m, pick: true),
+                    );
+                    if (s != null) m.setSummary(slot, s);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
 
 class _HeroQuote extends StatelessWidget {
   final Widget badge;
@@ -154,7 +314,11 @@ class _HeroQuote extends StatelessWidget {
   final String Function(double) format;
   final String? error;
   final Widget? footer;
+
+  /// Botón ⇄ para cambiar este favorito.
+  final VoidCallback? onChange;
   const _HeroQuote({
+    this.onChange,
     required this.badge,
     required this.title,
     required this.subtitle,
@@ -199,6 +363,18 @@ class _HeroQuote extends StatelessWidget {
                   ],
                 ],
               ),
+              if (onChange != null) ...[
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: tr('Cambiar favorito', 'Change favorite'),
+                  onPressed: onChange,
+                  style: IconButton.styleFrom(
+                    backgroundColor: p.surface2,
+                    fixedSize: const Size(36, 36),
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
@@ -214,7 +390,10 @@ class _HeroQuote extends StatelessWidget {
                 ),
           const SizedBox(height: 12),
           if (hourly.length >= 2) ...[
-            Text('Últimas 24 horas, por hora', style: t.labelMedium),
+            Text(
+              tr('Últimas 24 horas, por hora', 'Last 24 hours, hourly'),
+              style: t.labelMedium,
+            ),
             const SizedBox(height: 2),
             Text(
               dayRange(hourly, format),
@@ -232,7 +411,10 @@ class _HeroQuote extends StatelessWidget {
                   ? Sparkline(history!)
                   : Center(
                       child: Text(
-                        'Recolectando datos en vivo…',
+                        tr(
+                          'Recolectando datos en vivo…',
+                          'Collecting live data…',
+                        ),
                         style: t.bodySmall?.copyWith(color: p.faint),
                       ),
                     ),
@@ -247,7 +429,7 @@ class _HeroQuote extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'No se pudo actualizar: $error',
+                '${tr('No se pudo actualizar', 'Couldn\'t update')}: $error',
                 style: t.bodySmall?.copyWith(color: p.down),
               ),
             ),
@@ -283,7 +465,10 @@ class _Stocks extends StatelessWidget {
                 Icon(Icons.search_rounded, color: p.muted, size: 20),
                 const SizedBox(width: 10),
                 Text(
-                  'Buscar cualquier acción de EE. UU.',
+                  tr(
+                    'Buscar cualquier acción de EE. UU.',
+                    'Search any US stock',
+                  ),
                   style: t.bodyMedium?.copyWith(color: p.faint),
                 ),
               ],
@@ -294,9 +479,14 @@ class _Stocks extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
           child: Row(
             children: [
-              Expanded(child: Text('Mi lista', style: t.titleMedium)),
+              Expanded(
+                child: Text(tr('Mi lista', 'My list'), style: t.titleMedium),
+              ),
               Text(
-                '${m.symbols.length} de $maxStocks en vivo',
+                tr(
+                  '${m.symbols.length} de $maxStocks en vivo',
+                  '${m.symbols.length} of $maxStocks live',
+                ),
                 style: t.labelMedium,
               ),
             ],
@@ -323,7 +513,8 @@ class _Stocks extends StatelessWidget {
                     title: m.symbols[i],
                     subtitle:
                         stockNames[m.symbols[i]] ??
-                        (m.errors[m.symbols[i]] ?? 'Acción de EE. UU.'),
+                        (m.errors[m.symbols[i]] ??
+                            tr('Acción de EE. UU.', 'US stock')),
                     price: m.quotes[m.symbols[i]] == null
                         ? null
                         : 'US\$${fmtNum(m.quotes[m.symbols[i]]!.price)}',
@@ -338,8 +529,12 @@ class _Stocks extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          'Desliza a la izquierda para quitar una acción. Variación del día frente '
-          'al cierre anterior. Datos de Yahoo Finance; pueden tener unos minutos de retraso.',
+          tr(
+            'Desliza a la izquierda para quitar una acción. Variación del día frente '
+                'al cierre anterior. Datos de Yahoo Finance; pueden tener unos minutos de retraso.',
+            'Swipe left to remove a stock. Daily change vs. the previous '
+                'close. Data from Yahoo Finance; may be delayed a few minutes.',
+          ),
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),
@@ -449,9 +644,18 @@ void openStock(
 
 class StockSearchDelegate extends SearchDelegate<String?> {
   final MarketState m;
+
+  /// true: al tocar un resultado se devuelve el símbolo (para elegir un
+  /// favorito) en vez de abrir el detalle.
+  final bool pick;
   Timer? _debounce;
-  StockSearchDelegate(this.m)
-    : super(searchFieldLabel: 'Ej: Apple, NVDA, Coca-Cola');
+  StockSearchDelegate(this.m, {this.pick = false})
+    : super(
+        searchFieldLabel: tr(
+          'Ej: Apple, NVDA, Coca-Cola',
+          'E.g. Apple, NVDA, Coca-Cola',
+        ),
+      );
 
   @override
   ThemeData appBarTheme(BuildContext context) {
@@ -499,14 +703,23 @@ class StockSearchDelegate extends SearchDelegate<String?> {
       future: completer.future,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text('Error al buscar: ${snap.error}'));
+          return Center(
+            child: Text(
+              '${tr('Error al buscar', 'Search error')}: ${snap.error}',
+            ),
+          );
         }
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         final list = snap.data!;
         if (list.isEmpty) {
-          return Center(child: Text('Sin resultados', style: t.bodyMedium));
+          return Center(
+            child: Text(
+              tr('Sin resultados', 'No results'),
+              style: t.bodyMedium,
+            ),
+          );
         }
         return ListView(
           children: [
@@ -516,7 +729,9 @@ class StockSearchDelegate extends SearchDelegate<String?> {
                 title: Text(r.symbol, style: t.titleSmall),
                 subtitle: Text(r.name, style: t.bodySmall),
                 trailing: Text(r.type, style: t.labelSmall),
-                onTap: () => openStock(context, m, r.symbol, name: r.name),
+                onTap: () => pick
+                    ? close(context, r.symbol)
+                    : openStock(context, m, r.symbol, name: r.name),
               ),
           ],
         );
@@ -535,7 +750,9 @@ class _Forex extends StatelessWidget {
     if (m.fxRates.isEmpty) {
       return Center(
         child: m.errors['FX'] != null
-            ? Text('No se pudo cargar: ${m.errors['FX']}')
+            ? Text(
+                '${tr('No se pudo cargar', 'Couldn\'t load')}: ${m.errors['FX']}',
+              )
             : const CircularProgressIndicator(),
       );
     }
@@ -565,8 +782,12 @@ class _Forex extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          'Tasas de referencia de Coinbase, cada 10 segundos. La variación es '
-          'desde que abriste la app.',
+          tr(
+            'Tasas de referencia de Coinbase, cada 10 segundos. La variación es '
+                'desde que abriste la app.',
+            'Coinbase reference rates, every 10 seconds. The change is since '
+                'you opened the app.',
+          ),
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,
         ),

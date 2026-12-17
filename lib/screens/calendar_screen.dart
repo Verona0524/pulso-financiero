@@ -7,6 +7,7 @@ import '../models.dart';
 import '../ui/format.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import '../i18n.dart';
 import 'home_screen.dart' show DateTile;
 
 class CalendarScreen extends StatefulWidget {
@@ -76,16 +77,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Calendario', style: t.headlineLarge),
+                    Text(tr('Calendario', 'Calendar'), style: t.headlineLarge),
                     const SizedBox(height: 4),
                     Text(
-                      'Cuándo sale el dato de inflación y cuándo deciden '
-                      'la tasa los bancos centrales',
+                      tr(
+                        'Cuándo sale el dato de inflación y cuándo deciden '
+                            'la tasa los bancos centrales',
+                        'When inflation data comes out and when central banks '
+                            'set their rates',
+                      ),
                       style: t.bodySmall,
                     ),
                     const SizedBox(height: 12),
                     Segmented(
-                      labels: const ['Todo', 'Inflación', 'Tasas'],
+                      labels: [
+                        tr('Todo', 'All'),
+                        tr('Inflación', 'Inflation'),
+                        tr('Tasas', 'Rates'),
+                      ],
                       index: kind == null
                           ? 0
                           : (kind == EventType.inflationRelease ? 1 : 2),
@@ -116,7 +125,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('PRÓXIMO ANUNCIO', style: t.labelSmall),
+                              Text(
+                                tr('PRÓXIMO ANUNCIO', 'NEXT ANNOUNCEMENT'),
+                                style: t.labelSmall,
+                              ),
                               const SizedBox(height: 8),
                               Text(next.title, style: t.titleLarge),
                               const SizedBox(height: 4),
@@ -137,7 +149,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 fontFeatures: tabular,
                               ),
                             ),
-                            Text('días', style: t.labelMedium),
+                            Text(tr('días', 'days'), style: t.labelMedium),
                           ],
                         ),
                       ],
@@ -150,7 +162,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                   children: [
-                    chip('Todos', null),
+                    chip(tr('Todos', 'All'), null),
                     for (final c in countries.where(
                       (c) => withEvents.contains(c.code),
                     ))
@@ -181,10 +193,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
                 child: Text(
-                  'Fechas oficiales publicadas por cada banco central y cada '
-                  'instituto de estadística (DANE, BLS, Eurostat, INEGI, IBGE, '
-                  'INE, INEI). "Fecha probable" = la entidad aún no la confirma '
-                  'y se calculó con su calendario habitual.',
+                  tr(
+                    'Fechas oficiales publicadas por cada banco central y cada '
+                        'instituto de estadística (DANE, BLS, Eurostat, INEGI, IBGE, '
+                        'INE, INEI). "Fecha probable" = la entidad aún no la confirma '
+                        'y se calculó con su calendario habitual.',
+                    'Official dates published by each central bank and each '
+                        'statistics office (DANE, BLS, Eurostat, INEGI, IBGE, '
+                        'INE, INEI). "Likely date" = not yet confirmed by the '
+                        'agency; estimated from its usual schedule.',
+                  ),
                   style: t.bodySmall?.copyWith(color: p.faint),
                   textAlign: TextAlign.center,
                 ),
@@ -240,7 +258,7 @@ class _EventTile extends StatelessWidget {
                       child: Text(
                         '${c.name} · ${cap(weekdayShort(e.date))}'
                         '${e.time.isEmpty ? '' : ' · ${e.time}'}'
-                        '${e.estimated ? ' · fecha probable' : ''}',
+                        '${e.estimated ? tr(' · fecha probable', ' · likely date') : ''}',
                         style: t.bodySmall,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

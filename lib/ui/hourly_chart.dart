@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/market_api.dart';
 import 'format.dart';
 import 'theme.dart';
+import '../i18n.dart';
 
 /// Gráfica del día por hora (últimas 24 h), con las horas abajo y el precio
 /// al tocar.
@@ -123,7 +124,7 @@ class HourlyChart extends StatelessWidget {
 String dayRange(List<PricePoint> pts, String Function(double) f) {
   if (pts.isEmpty) return '';
   final ys = pts.map((e) => e.price);
-  return 'Mín. ${f(ys.reduce(math.min))} · Máx. ${f(ys.reduce(math.max))}';
+  return '${tr('Mín.', 'Low')} ${f(ys.reduce(math.min))} · ${tr('Máx.', 'High')} ${f(ys.reduce(math.max))}';
 }
 
 String fmtUsd(double v) => 'US\$${fmtNum(v, dec: 0)}';

@@ -9,30 +9,52 @@ import '../models.dart';
 import '../ui/format.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import '../i18n.dart';
 
 /// Rangos de la gráfica: etiqueta y meses (0 = todo lo disponible).
-const _ranges = [('6M', 6), ('1A', 12), ('3A', 36), ('5A', 60), ('10A', 120)];
-const _rangeNames = [
-  'Últimos 6 meses',
-  'Último año',
-  'Últimos 3 años',
-  'Últimos 5 años',
-  'Últimos 10 años',
+List<(String, int)> get _ranges => [
+  ('6M', 6),
+  (tr('1A', '1Y'), 12),
+  (tr('3A', '3Y'), 36),
+  (tr('5A', '5Y'), 60),
+  (tr('10A', '10Y'), 120),
 ];
-const _monthAbbr = [
-  'Ene',
-  'Feb',
-  'Mar',
-  'Abr',
-  'May',
-  'Jun',
-  'Jul',
-  'Ago',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dic',
+List<String> get _rangeNames => [
+  tr('Últimos 6 meses', 'Last 6 months'),
+  tr('Último año', 'Last year'),
+  tr('Últimos 3 años', 'Last 3 years'),
+  tr('Últimos 5 años', 'Last 5 years'),
+  tr('Últimos 10 años', 'Last 10 years'),
 ];
+List<String> get _monthAbbr => isEn
+    ? const [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ]
+    : const [
+        'Ene',
+        'Feb',
+        'Mar',
+        'Abr',
+        'May',
+        'Jun',
+        'Jul',
+        'Ago',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dic',
+      ];
 
 class CountryDetailScreen extends StatefulWidget {
   final AppState state;
@@ -77,7 +99,9 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
           appBar: AppBar(
             actions: [
               IconButton(
-                tooltip: isFav ? 'Es tu país favorito' : 'Marcar como favorito',
+                tooltip: isFav
+                    ? tr('Es tu país favorito', 'Your favorite country')
+                    : tr('Marcar como favorito', 'Mark as favorite'),
                 onPressed: () => state.setFavorite(country.code),
                 icon: Icon(
                   isFav ? Icons.star_rounded : Icons.star_border_rounded,
@@ -91,7 +115,10 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                   child: state.loading
                       ? const CircularProgressIndicator()
                       : Text(
-                          'Sin datos para este país todavía.',
+                          tr(
+                            'Sin datos para este país todavía.',
+                            'No data for this country yet.',
+                          ),
                           style: t.bodyMedium,
                         ),
                 )
@@ -120,7 +147,7 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                         children: [
                           Expanded(
                             child: _MiniStat(
-                              label: 'Anual',
+                              label: tr('Anual', 'Annual'),
                               value: s.lastYoY == null
                                   ? '—'
                                   : fmtPct(s.lastYoY!.value),
@@ -135,7 +162,7 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _MiniStat(
-                              label: 'Mensual',
+                              label: tr('Mensual', 'Monthly'),
                               value: s.lastMoM == null
                                   ? '—'
                                   : fmtPct(s.lastMoM!.value),
@@ -147,7 +174,7 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _MiniStat(
-                              label: 'Tasa',
+                              label: tr('Tasa', 'Rate'),
                               value: s.currentRate == null
                                   ? '—'
                                   : fmtPct(s.currentRate!.value),
@@ -177,10 +204,16 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Fuentes: ${country.cpiAgency.isEmpty ? '' : '${country.cpiAgency} y '}'
-                        'Banco de Pagos Internacionales (BIS). El BIS puede '
-                        'tardar unos días; por eso el último mes se toma del '
-                        'comunicado oficial.',
+                        tr(
+                          'Fuentes: ${country.cpiAgency.isEmpty ? '' : '${country.cpiAgency} y '}'
+                              'Banco de Pagos Internacionales (BIS). El BIS puede '
+                              'tardar unos días; por eso el último mes se toma del '
+                              'comunicado oficial.',
+                          'Sources: ${country.cpiAgency.isEmpty ? '' : '${country.cpiAgency} and '}'
+                              'the Bank for International Settlements (BIS). BIS can '
+                              'take a few days, so the latest month comes from the '
+                              'official release.',
+                        ),
                         style: t.bodySmall?.copyWith(color: p.faint),
                         textAlign: TextAlign.center,
                       ),
@@ -202,7 +235,11 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Segmented(
-            labels: const ['Inflación anual', 'Mensual', 'Tasa'],
+            labels: [
+              tr('Inflación anual', 'Annual inflation'),
+              tr('Mensual', 'Monthly'),
+              tr('Tasa', 'Rate'),
+            ],
             index: chart,
             onChanged: (i) => setState(() => chart = i),
           ),
@@ -226,7 +263,7 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
           Text(
             data.length < series.length || range < 4
                 ? _rangeNames[range]
-                : 'Todo el historial disponible',
+                : tr('Todo el historial disponible', 'All available history'),
             style: t.bodySmall,
           ),
         ],
@@ -285,11 +322,18 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Consultar por mes o por año', style: t.titleMedium),
+          Text(
+            tr('Consultar por mes o por año', 'Look up by month or year'),
+            style: t.titleMedium,
+          ),
           const SizedBox(height: 2),
           Text(
-            'Elige un mes para ver su dato, o "Año completo" para ver el '
-            'acumulado.',
+            tr(
+              'Elige un mes para ver su dato, o "Año completo" para ver el '
+                  'acumulado.',
+              'Pick a month to see its figure, or "Full year" to see the '
+                  'year to date.',
+            ),
             style: t.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -312,7 +356,11 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
           ),
           Wrap(
             children: [
-              chip('Año completo', m == 0, () => setState(() => month = 0)),
+              chip(
+                tr('Año completo', 'Full year'),
+                m == 0,
+                () => setState(() => month = 0),
+              ),
               for (final i in avail)
                 chip(
                   _monthAbbr[i - 1],
@@ -345,14 +393,20 @@ class _LatestNote extends StatelessWidget {
     final r = release;
     final String text;
     if (r != null && sameMonth(r.month, last)) {
-      text =
-          'Dato de ${monthName(last).toLowerCase()} publicado por ${r.agency}'
-          '${r.note.isEmpty ? '' : ' (${r.note})'} el ${shortDate(r.published)}.';
+      text = tr(
+        'Dato de ${monthName(last).toLowerCase()} publicado por ${r.agency}'
+            '${r.note.isEmpty ? '' : ' (${r.note})'} el ${shortDate(r.published)}.',
+        '${monthName(last)} figure published by ${r.agency}'
+            '${r.note.isEmpty ? '' : ' (${r.note})'} on ${shortDate(r.published)}.',
+      );
     } else {
       final src = snapshot.inflationSource.isEmpty
           ? 'BIS'
           : snapshot.inflationSource;
-      text = 'Último dato: ${monthName(last).toLowerCase()} · fuente $src.';
+      text = tr(
+        'Último dato: ${monthName(last).toLowerCase()} · fuente $src.',
+        'Latest figure: ${monthName(last)} · source $src.',
+      );
     }
     return Row(
       children: [
@@ -407,21 +461,28 @@ class _MonthView extends StatelessWidget {
     if (moves.isNotEmpty) {
       rateText = moves
           .map(
-            (mv) =>
-                '${mv.delta > 0 ? 'Subió' : 'Bajó'} ${fmtNum(mv.delta.abs())} pp '
-                'el ${mv.date.day} de ${monthShort(mv.date)}: de ${fmtPct(mv.from)} '
-                'a ${fmtPct(mv.to)}.',
+            (mv) => tr(
+              '${mv.delta > 0 ? 'Subió' : 'Bajó'} ${fmtNum(mv.delta.abs())} pp '
+                  'el ${mv.date.day} de ${monthShort(mv.date)}: de ${fmtPct(mv.from)} '
+                  'a ${fmtPct(mv.to)}.',
+              '${mv.delta > 0 ? 'Up' : 'Down'} ${fmtNum(mv.delta.abs())} pp '
+                  'on ${monthShort(mv.date)} ${mv.date.day}: from ${fmtPct(mv.from)} '
+                  'to ${fmtPct(mv.to)}.',
+            ),
           )
           .join('\n');
     } else if (meeting.isNotEmpty &&
         meeting.first.date.isAfter(DateTime.now())) {
-      rateText =
-          'Reunión programada el ${meeting.first.date.day} de '
-          '${monthShort(meeting.first.date)}.';
+      rateText = tr(
+        'Reunión programada el ${meeting.first.date.day} de '
+            '${monthShort(meeting.first.date)}.',
+        'Meeting scheduled for ${monthShort(meeting.first.date)} '
+            '${meeting.first.date.day}.',
+      );
     } else if (covered) {
-      rateText = 'Sin cambios en el mes.';
+      rateText = tr('Sin cambios en el mes.', 'No change this month.');
     } else {
-      rateText = 'Tasa al cierre del mes.';
+      rateText = tr('Tasa al cierre del mes.', 'Rate at month end.');
     }
 
     return Column(
@@ -433,13 +494,21 @@ class _MonthView extends StatelessWidget {
           children: [
             Expanded(
               child: _Figure(
-                'Inflación del mes',
+                tr('Inflación del mes', 'Inflation for the month'),
                 mom == null ? '—' : fmtPct(mom),
               ),
             ),
-            Expanded(child: _Figure('Anual', yoy == null ? '—' : fmtPct(yoy))),
             Expanded(
-              child: _Figure('Acumulada año', ytd == null ? '—' : fmtPct(ytd)),
+              child: _Figure(
+                tr('Anual', 'Annual'),
+                yoy == null ? '—' : fmtPct(yoy),
+              ),
+            ),
+            Expanded(
+              child: _Figure(
+                tr('Acumulada año', 'Year to date'),
+                ytd == null ? '—' : fmtPct(ytd),
+              ),
             ),
           ],
         ),
@@ -451,7 +520,7 @@ class _MonthView extends StatelessWidget {
           children: [
             Expanded(
               child: _Figure(
-                'Tasa al cierre',
+                tr('Tasa al cierre', 'Rate at close'),
                 rate == null ? '—' : fmtPct(rate),
               ),
             ),
@@ -501,8 +570,11 @@ class _YearView extends StatelessWidget {
     }
     final lastYoY = valueAt(s.inflationYoY, year, lastMonth)?.value;
     final ytdLabel = full
-        ? 'Inflación del año'
-        : 'Acumulada ene–${_monthAbbr[lastMonth - 1].toLowerCase()}';
+        ? tr('Inflación del año', 'Inflation for the year')
+        : tr(
+            'Acumulada ene–${_monthAbbr[lastMonth - 1].toLowerCase()}',
+            'Year to date Jan–${_monthAbbr[lastMonth - 1]}',
+          );
 
     final start = rateAtYearStart(s.policyRate, s.rateChanges, year);
     final endMonth = year == DateTime.now().year ? DateTime.now().month : 12;
@@ -520,14 +592,17 @@ class _YearView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Año $year', style: t.titleSmall),
+        Text(tr('Año $year', 'Year $year'), style: t.titleSmall),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(child: _Figure(ytdLabel, ytd == null ? '—' : fmtPct(ytd))),
             Expanded(
               child: _Figure(
-                'Anual a ${_monthAbbr[lastMonth - 1].toLowerCase()}',
+                tr(
+                  'Anual a ${_monthAbbr[lastMonth - 1].toLowerCase()}',
+                  'Annual to ${_monthAbbr[lastMonth - 1]}',
+                ),
                 lastYoY == null ? '—' : fmtPct(lastYoY),
               ),
             ),
@@ -542,7 +617,12 @@ class _YearView extends StatelessWidget {
           ),
           child: Column(
             children: [
-              _Row('Mes', 'Mensual', 'Anual', header: true),
+              _Row(
+                tr('Mes', 'Month'),
+                tr('Mensual', 'Monthly'),
+                tr('Anual', 'Annual'),
+                header: true,
+              ),
               for (final m in months)
                 _Row(
                   _monthAbbr[m - 1],
@@ -561,13 +641,15 @@ class _YearView extends StatelessWidget {
           children: [
             Expanded(
               child: _Figure(
-                'Al iniciar $year',
+                tr('Al iniciar $year', 'Start of $year'),
                 start == null ? '—' : fmtPct(start),
               ),
             ),
             Expanded(
               child: _Figure(
-                year == DateTime.now().year ? 'Hoy' : 'Al cerrar $year',
+                year == DateTime.now().year
+                    ? tr('Hoy', 'Today')
+                    : tr('Al cerrar $year', 'End of $year'),
                 end == null ? '—' : fmtPct(end),
               ),
             ),
@@ -577,10 +659,18 @@ class _YearView extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (moves.isEmpty)
-          Text('Sin cambios de tasa en $year.', style: t.bodySmall)
+          Text(
+            tr('Sin cambios de tasa en $year.', 'No rate changes in $year.'),
+            style: t.bodySmall,
+          )
         else ...[
           Text(
-            covered ? 'Decisiones con cambio' : 'Cambios (según dato mensual)',
+            covered
+                ? tr('Decisiones con cambio', 'Decisions with a change')
+                : tr(
+                    'Cambios (según dato mensual)',
+                    'Changes (from monthly data)',
+                  ),
             style: t.labelSmall,
           ),
           const SizedBox(height: 6),
@@ -737,7 +827,7 @@ class _AnnouncementsCard extends StatelessWidget {
                   Text(
                     '${cap(longDate(e.date))} ${e.date.year}'
                     '${e.time.isEmpty ? '' : ' · ${e.time}'}'
-                    '${e.estimated ? ' · fecha probable' : ''}',
+                    '${e.estimated ? tr(' · fecha probable', ' · likely date') : ''}',
                     style: t.bodyMedium,
                   ),
                 if (rule.isNotEmpty) ...[
@@ -773,11 +863,14 @@ class _AnnouncementsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Próximos anuncios', style: t.titleMedium),
+          Text(
+            tr('Próximos anuncios', 'Upcoming announcements'),
+            style: t.titleMedium,
+          ),
           item(
             Icons.receipt_long_rounded,
             p.accent,
-            'Dato de inflación${country.cpiAgency.isEmpty ? '' : ' (${country.cpiAgency})'}',
+            '${tr('Dato de inflación', 'Inflation data')}${country.cpiAgency.isEmpty ? '' : ' (${country.cpiAgency})'}',
             nextCpi,
             country.cpiSchedule,
           ),
@@ -785,7 +878,7 @@ class _AnnouncementsCard extends StatelessWidget {
           item(
             Icons.gavel_rounded,
             p.info,
-            'Decisión de tasa',
+            tr('Decisión de tasa', 'Rate decision'),
             nextRate,
             country.rateSchedule,
           ),
@@ -859,7 +952,12 @@ class _HistoryChart extends StatelessWidget {
     final p = context.pal;
     final t = Theme.of(context).textTheme;
     if (data.length < 2) {
-      return Center(child: Text('Sin suficientes datos.', style: t.bodySmall));
+      return Center(
+        child: Text(
+          tr('Sin suficientes datos.', 'Not enough data.'),
+          style: t.bodySmall,
+        ),
+      );
     }
     // Unas 5 etiquetas en el eje sin importar el rango elegido.
     final labelEvery = (data.length / 5)
@@ -883,7 +981,7 @@ class _HistoryChart extends StatelessWidget {
           minIncluded: false,
           maxIncluded: false,
           getTitlesWidget: (v, m) => Text(
-            '${v.toStringAsFixed(1).replaceAll('.', ',')}%',
+            '${fmtNum(v, dec: 1)}%',
             style: t.labelSmall?.copyWith(fontFeatures: tabular),
           ),
         ),

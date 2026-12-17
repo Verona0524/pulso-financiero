@@ -22,32 +22,33 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const dark = Palette(
-    bg: Color(0xFF000000),
-    surface: Color(0xFF111111),
-    surface2: Color(0xFF1C1C1C),
-    border: Color(0xFF2A2A2A),
-    text: Color(0xFFF2F2F2),
-    muted: Color(0xFF9A9A9A),
-    faint: Color(0xFF666666),
-    accent: Color(0xFF3DDC97),
-    up: Color(0xFF3DDC97),
+    bg: Color(0xFF0A0A0A),
+    surface: Color(0xFF161616),
+    surface2: Color(0xFF202020),
+    border: Color(0xFF262626),
+    text: Color(0xFFF4F4F4),
+    muted: Color(0xFF9E9E9E),
+    faint: Color(0xFF6B6B6B),
+    accent: Color(0xFFFF7A33),
+    up: Color(0xFF3DD68C),
     down: Color(0xFFFF6B6B),
     warn: Color(0xFFF5B83D),
     info: Color(0xFF6AA8FF),
   );
 
+  /// Claro (por defecto): fondo gris suave, tarjetas blancas y acento naranja.
   static const light = Palette(
-    bg: Color(0xFFF4F6F9),
+    bg: Color(0xFFEFEFEF),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEFF2F6),
-    border: Color(0xFFE3E8EF),
-    text: Color(0xFF0E1726),
-    muted: Color(0xFF5E6B7D),
-    faint: Color(0xFF98A3B3),
-    accent: Color(0xFF0E9F6E),
-    up: Color(0xFF0E9F6E),
-    down: Color(0xFFE5484D),
-    warn: Color(0xFFD08700),
+    surface2: Color(0xFFF5F5F4),
+    border: Color(0xFFEAEAEA),
+    text: Color(0xFF141414),
+    muted: Color(0xFF6B6B6B),
+    faint: Color(0xFF9C9C9C),
+    accent: Color(0xFFF26A21),
+    up: Color(0xFF1E9E57),
+    down: Color(0xFFE0453F),
+    warn: Color(0xFFC77700),
     info: Color(0xFF2F6FEB),
   );
 
@@ -89,9 +90,7 @@ ThemeData buildTheme(Brightness b) {
   final scheme = ColorScheme.fromSeed(seedColor: p.accent, brightness: b)
       .copyWith(
         primary: p.accent,
-        onPrimary: b == Brightness.dark
-            ? const Color(0xFF04140D)
-            : Colors.white,
+        onPrimary: Colors.white,
         surface: p.surface,
         onSurface: p.text,
         onSurfaceVariant: p.muted,
@@ -111,21 +110,21 @@ ThemeData buildTheme(Brightness b) {
       );
 
   final text = TextTheme(
-    displayLarge: t(44, FontWeight.w700, h: 1.05, ls: -1.4),
-    displayMedium: t(36, FontWeight.w700, h: 1.1, ls: -1.0),
-    displaySmall: t(30, FontWeight.w700, h: 1.1, ls: -0.8),
-    headlineLarge: t(28, FontWeight.w700, ls: -0.6),
-    headlineMedium: t(24, FontWeight.w700, ls: -0.5),
-    headlineSmall: t(20, FontWeight.w600, ls: -0.3),
-    titleLarge: t(18, FontWeight.w600, ls: -0.2),
-    titleMedium: t(15, FontWeight.w600, ls: -0.1),
-    titleSmall: t(13, FontWeight.w600),
+    displayLarge: t(48, FontWeight.w300, h: 1.05, ls: -1.6),
+    displayMedium: t(40, FontWeight.w300, h: 1.1, ls: -1.2),
+    displaySmall: t(32, FontWeight.w300, h: 1.1, ls: -0.9),
+    headlineLarge: t(32, FontWeight.w400, h: 1.15, ls: -1.0),
+    headlineMedium: t(26, FontWeight.w400, ls: -0.7),
+    headlineSmall: t(21, FontWeight.w400, ls: -0.4),
+    titleLarge: t(19, FontWeight.w500, ls: -0.3),
+    titleMedium: t(15, FontWeight.w500, ls: -0.1),
+    titleSmall: t(13, FontWeight.w500),
     bodyLarge: t(15, FontWeight.w400, h: 1.45),
     bodyMedium: t(14, FontWeight.w400, h: 1.45),
     bodySmall: t(12, FontWeight.w400, h: 1.4).copyWith(color: p.muted),
     labelLarge: t(14, FontWeight.w600),
     labelMedium: t(12, FontWeight.w500).copyWith(color: p.muted),
-    labelSmall: t(11, FontWeight.w600, ls: 0.6).copyWith(color: p.muted),
+    labelSmall: t(11, FontWeight.w500, ls: 0.3).copyWith(color: p.muted),
   );
 
   return ThemeData(
@@ -150,7 +149,7 @@ ThemeData buildTheme(Brightness b) {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: p.accent.withValues(alpha: 0.16),
+      indicatorColor: p.accent.withValues(alpha: 0.14),
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
@@ -171,7 +170,7 @@ ThemeData buildTheme(Brightness b) {
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: p.surface,
-      indicatorColor: p.accent.withValues(alpha: 0.16),
+      indicatorColor: p.accent.withValues(alpha: 0.14),
       selectedIconTheme: IconThemeData(color: p.accent, size: 22),
       unselectedIconTheme: IconThemeData(color: p.muted, size: 22),
       selectedLabelTextStyle: TextStyle(
@@ -196,19 +195,40 @@ ThemeData buildTheme(Brightness b) {
       ),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        foregroundColor: p.text,
+        side: BorderSide(color: p.border),
+        shape: const StadiumBorder(),
+        textStyle: text.labelLarge,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: p.surface,
+      selectedColor: p.accent,
+      side: BorderSide(color: p.border),
+      shape: const StadiumBorder(),
+      labelStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w400),
+      secondaryLabelStyle: text.labelLarge?.copyWith(color: Colors.white),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.surface2,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(22),
         borderSide: BorderSide.none,
       ),
       hintStyle: TextStyle(color: p.faint),
     ),
     filledButtonTheme: FilledButtonThemeData(
+      // Botón principal: píldora negra (blanca en oscuro), como el dashboard.
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: p.text,
+        foregroundColor: p.bg,
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
         textStyle: text.labelLarge,
       ),
     ),

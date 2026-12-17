@@ -216,7 +216,15 @@ void main() {
       ),
     );
     await tester.pump();
+    // La advertencia va al final de la edición.
+    await tester.scrollUntilVisible(
+      find.text('⚠️ Antes de leer'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('⚠️ Antes de leer'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 20000));
+    await tester.pumpAndSettle();
     expect(find.text('EJEMPLO: el dólar se toma un respiro'), findsOneWidget);
     for (final t in ['ANDC', 'NMBS', 'ORBV']) {
       expect(find.text(t), findsWidgets);

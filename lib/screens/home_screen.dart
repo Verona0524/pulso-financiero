@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -8,9 +10,11 @@ import '../market_state.dart';
 import '../models.dart';
 import '../ui/format.dart';
 import '../ui/kit.dart';
+import '../ui/motion.dart';
 import '../ui/theme.dart';
 import 'country_detail_screen.dart';
 import 'settings_screen.dart';
+import '../i18n.dart';
 
 class HomeScreen extends StatelessWidget {
   final AppState state;
@@ -37,175 +41,267 @@ class HomeScreen extends StatelessWidget {
             .take(3)
             .toList();
 
+    var n = 0; // orden de entrada de cada bloque
+    Widget enter(Widget w) => Reveal(index: n++, child: w);
+    final rates = [
+      for (final c in countries)
+        if (state.data[c.code]?.currentRate case final r?) (c, r.value),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+
+    final wide = MediaQuery.sizeOf(context).width >= (isDesktop ? 900 : 1000);
+    Widget hero(bool expand) =>
+        _DollarHero(market: market, expand: expand, onTap: () => onNavigate(1));
+    Widget btc(bool expand) => _BitcoinTile(
+      market: market,
+      expand: expand,
+      onTap: () => onNavigate(1),
+    );
+    Widget ring() => _InflationRing(
+      snapshot: fav,
+      onTap: fav == null
+          ? null
+          : () => openCountry(context, state, fav.country.code),
+    );
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
           onRefresh: state.refresh,
+          color: p.accent,
           child: ContentWidth(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 32),
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               children: [
                 // Encabezado
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(cap(longDate(now)), style: t.labelMedium),
-                            const SizedBox(height: 4),
-                            Text(greeting(now), style: t.headlineLarge),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Actualizar',
-                        onPressed: state.loading ? null : state.refresh,
-                        icon: state.loading
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: p.accent,
-                                ),
-                              )
-                            : const Icon(Icons.refresh_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Ajustes',
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => SettingsScreen(state: state),
+                enter(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${tr('Resumen de hoy', 'Today\'s summary')} · ${cap(longDate(now))}',
+                                style: t.bodySmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(greeting(now), style: t.displaySmall),
+                            ],
                           ),
                         ),
-                        icon: const Icon(Icons.tune_rounded),
-                      ),
-                    ],
+                        _RoundButton(
+                          tooltip: tr('Actualizar', 'Refresh'),
+                          onPressed: state.loading ? null : state.refresh,
+                          child: state.loading
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: p.accent,
+                                  ),
+                                )
+                              : const Icon(Icons.refresh_rounded, size: 20),
+                        ),
+                        const SizedBox(width: 8),
+                        _RoundButton(
+                          tooltip: tr('Ajustes', 'Settings'),
+                          onPressed: () => Navigator.of(context).push(
+                            SmoothRoute(
+                              builder: (_) => SettingsScreen(state: state),
+                            ),
+                          ),
+                          child: const Icon(Icons.tune_rounded, size: 20),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (state.errors.isNotEmpty && !state.loading)
                   ErrorNote(
                     state.data.isEmpty
-                        ? 'No se pudieron descargar los datos'
-                        : 'Algunos países no se actualizaron',
+                        ? tr(
+                            'No se pudieron descargar los datos',
+                            'Couldn\'t download the data',
+                          )
+                        : tr(
+                            'Algunos países no se actualizaron',
+                            'Some countries didn\'t update',
+                          ),
                     detail: state.errors.first,
                     onRetry: state.refresh,
                   ),
 
+                // Dólar (grande), Bitcoin e inflación del país favorito.
+                // En Mac quedan lado a lado, como un tablero.
+                if (wide)
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: SizedBox(
+                        height: 480,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 3, child: hero(true)),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: btc(true)),
+                                  const SizedBox(height: 16),
+                                  Expanded(child: ring()),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: hero(false),
+                    ),
+                  ),
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: btc(false)),
+                            const SizedBox(width: 12),
+                            Expanded(child: ring()),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+
                 // Cinta de mercados
-                SectionHeader(
-                  'Mercados ahora',
-                  action: 'Ver todo',
-                  onAction: () => onNavigate(1),
+                enter(
+                  SectionHeader(
+                    tr('Mercados ahora', 'Markets now'),
+                    action: tr('Ver todo', 'See all'),
+                    onAction: () => onNavigate(1),
+                  ),
                 ),
-                SizedBox(
-                  height: 132,
-                  child: ListenableBuilder(
-                    listenable: market,
-                    builder: (context, _) => ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: [
-                        _TickerCard(
-                          title: 'Dólar',
-                          subtitle: 'USD/COP',
-                          value: market.quotes['USD-COP'] == null
-                              ? null
-                              : '\$${fmtNum(market.quotes['USD-COP']!.price)}',
-                          change: market.dayChangePct('USD-COP'),
-                          history: market.dayChart('USD-COP').length >= 2
-                              ? [
-                                  for (final x in market.dayChart('USD-COP'))
-                                    x.price,
-                                ]
-                              : market.history['USD-COP'],
-                          onTap: () => onNavigate(1),
-                        ),
-                        _TickerCard(
-                          title: 'Bitcoin',
-                          subtitle: 'BTC/USD',
-                          value: market.quotes['BTC-USD'] == null
-                              ? null
-                              : 'US\$${fmtNum(market.quotes['BTC-USD']!.price, dec: 0)}',
-                          change: market.dayChangePct('BTC-USD'),
-                          history: market.dayChart('BTC-USD').length >= 2
-                              ? [
-                                  for (final x in market.dayChart('BTC-USD'))
-                                    x.price,
-                                ]
-                              : market.history['BTC-USD'],
-                          onTap: () => onNavigate(1),
-                        ),
-                        _TickerCard(
-                          title: 'Euro',
-                          subtitle: 'EUR/USD',
-                          value: fxPairs.first.priceFrom(market.fxRates) == null
-                              ? null
-                              : fmtNum(
-                                  fxPairs.first.priceFrom(market.fxRates)!,
-                                  dec: 4,
-                                ),
-                          change: market.fxChangePct(fxPairs.first),
-                          onTap: () => onNavigate(1),
-                        ),
-                        for (final s in market.symbols.take(3))
+                enter(
+                  SizedBox(
+                    height: 132,
+                    child: ListenableBuilder(
+                      listenable: market,
+                      builder: (context, _) => ListView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
                           _TickerCard(
-                            title: stockNames[s] ?? s,
-                            subtitle: s,
-                            value: market.quotes[s] == null
+                            title: 'Euro',
+                            subtitle: 'EUR/USD',
+                            value:
+                                fxPairs.first.priceFrom(market.fxRates) == null
                                 ? null
-                                : 'US\$${fmtNum(market.quotes[s]!.price)}',
-                            change: market.quotes[s]?.changePct,
-                            history: market.history[s],
+                                : fmtNum(
+                                    fxPairs.first.priceFrom(market.fxRates)!,
+                                    dec: 4,
+                                  ),
+                            change: market.fxChangePct(fxPairs.first),
                             onTap: () => onNavigate(1),
                           ),
-                      ],
+                          for (final s in market.symbols.take(4))
+                            _TickerCard(
+                              title: stockNames[s] ?? s,
+                              subtitle: s,
+                              value: market.quotes[s] == null
+                                  ? null
+                                  : 'US\$${fmtNum(market.quotes[s]!.price)}',
+                              change: market.quotes[s]?.changePct,
+                              history: market.history[s],
+                              onTap: () => onNavigate(1),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
 
                 // País favorito
-                SectionHeader(
-                  'Tu país',
-                  action: 'Todos',
-                  onAction: () => onNavigate(2),
+                enter(
+                  SectionHeader(
+                    tr('Tu país', 'Your country'),
+                    action: tr('Todos', 'All'),
+                    onAction: () => onNavigate(2),
+                  ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: fav == null
-                      ? const _FavSkeleton()
-                      : _FavoriteCard(snapshot: fav, state: state),
+                enter(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: fav == null
+                        ? const _FavSkeleton()
+                        : _FavoriteCard(snapshot: fav, state: state),
+                  ),
                 ),
+
+                // Tasas de los bancos centrales, en barras
+                if (rates.isNotEmpty) ...[
+                  enter(
+                    SectionHeader(
+                      tr('Tasas de bancos centrales', 'Central bank rates'),
+                      action: tr('Países', 'Countries'),
+                      onAction: () => onNavigate(2),
+                    ),
+                  ),
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _RatesCard(rates: rates, state: state),
+                    ),
+                  ),
+                ],
 
                 // Próximos eventos
                 if (upcoming.isNotEmpty) ...[
-                  SectionHeader(
-                    'Próximos anuncios',
-                    action: 'Calendario',
-                    onAction: () => onNavigate(3),
+                  enter(
+                    SectionHeader(
+                      tr('Próximos anuncios', 'Upcoming announcements'),
+                      action: tr('Calendario', 'Calendar'),
+                      onAction: () => onNavigate(3),
+                    ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: PCard(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < upcoming.length; i++) ...[
-                            if (i > 0) Divider(indent: 68, color: p.border),
-                            _EventRow(upcoming[i]),
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: PCard(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < upcoming.length; i++) ...[
+                              if (i > 0) Divider(indent: 68, color: p.border),
+                              _EventRow(upcoming[i]),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ],
 
                 // Últimos datos
-                SectionHeader('Lo último'),
+                enter(SectionHeader(tr('Lo último', 'Latest'))),
                 if (news.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -220,17 +316,19 @@ class HomeScreen extends StatelessWidget {
                     ),
                   )
                 else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: PCard(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < news.length; i++) ...[
-                            if (i > 0) Divider(indent: 68, color: p.border),
-                            _NewsRow(news[i], state: state),
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: PCard(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < news.length; i++) ...[
+                              if (i > 0) Divider(indent: 68, color: p.border),
+                              _NewsRow(news[i], state: state),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -238,8 +336,12 @@ class HomeScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Datos oficiales vía BIS, Coinbase, Yahoo Finance y datos.gov.co. '
-                    'Solo informativo, no es asesoría financiera.',
+                    tr(
+                      'Datos oficiales vía BIS, Coinbase, Yahoo Finance y datos.gov.co. '
+                          'Solo informativo, no es asesoría financiera.',
+                      'Official data from BIS, Coinbase, Yahoo Finance and datos.gov.co. '
+                          'For information only; not financial advice.',
+                    ),
                     style: t.bodySmall?.copyWith(color: p.faint),
                     textAlign: TextAlign.center,
                   ),
@@ -248,6 +350,410 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Botón redondo con borde fino para el encabezado.
+class _RoundButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget child;
+  const _RoundButton({
+    required this.tooltip,
+    required this.onPressed,
+    required this.child,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Pressable(
+      onTap: onPressed,
+      scale: 0.9,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          fixedSize: const Size(44, 44),
+          backgroundColor: p.surface,
+          side: BorderSide(color: p.border),
+        ),
+        icon: child,
+      ),
+    );
+  }
+}
+
+/// Periodos de la gráfica del dólar en Inicio.
+const _heroRanges = [
+  ChartRange.dia,
+  ChartRange.semana,
+  ChartRange.mes,
+  ChartRange.anio,
+];
+
+/// Tarjeta principal: dólar en pesos, en vivo, con gráfica por periodo.
+class _DollarHero extends StatefulWidget {
+  final MarketState market;
+  final VoidCallback onTap;
+
+  /// La gráfica ocupa todo el alto que sobra (tablero en Mac).
+  final bool expand;
+  const _DollarHero({
+    required this.market,
+    required this.onTap,
+    this.expand = false,
+  });
+  @override
+  State<_DollarHero> createState() => _DollarHeroState();
+}
+
+class _DollarHeroState extends State<_DollarHero> {
+  ChartRange range = ChartRange.dia;
+  final Map<ChartRange, List<double>> _cache = {};
+
+  Future<void> _pick(ChartRange r) async {
+    setState(() => range = r);
+    if (r == ChartRange.dia || _cache.containsKey(r)) return;
+    try {
+      final pts = await widget.market.api.stockChart('COP=X', r);
+      if (pts.length >= 2 && mounted) {
+        setState(() => _cache[r] = [for (final x in pts) x.price]);
+      }
+    } catch (_) {
+      // Sin conexión: se queda la gráfica anterior.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    return ListenableBuilder(
+      listenable: widget.market,
+      builder: (context, _) {
+        final m = widget.market;
+        final q = m.quotes['USD-COP'];
+        final day = m.dayChart('USD-COP');
+        final series = range == ChartRange.dia
+            ? (day.length >= 2
+                  ? [for (final x in day) x.price]
+                  : m.history['USD-COP'])
+            : _cache[range];
+        final change = range == ChartRange.dia
+            ? m.dayChangePct('USD-COP')
+            : (series == null || series.first == 0
+                  ? null
+                  : (series.last / series.first - 1) * 100);
+        final color =
+            p.accent; // la línea siempre naranja; el chip dice si sube
+        return PCard(
+          onTap: widget.onTap,
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('USD/COP · en pesos', 'USD/COP · in pesos'),
+                          style: t.bodySmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr('Dólar hoy', 'Dollar today'),
+                          style: t.headlineSmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (m.running) ...[
+                    const LiveDot(),
+                    const SizedBox(width: 6),
+                    Text(
+                      tr('En vivo', 'Live'),
+                      style: t.labelMedium?.copyWith(
+                        color: p.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: q == null
+                        ? const Skeleton(height: 40, width: 190)
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: CountUp(
+                              q.price,
+                              format: (v) => '\$${fmtNum(v)}',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 46,
+                                fontWeight: FontWeight.w300,
+                                letterSpacing: -1.8,
+                                color: p.text,
+                                fontFeatures: tabular,
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (c, a) => FadeTransition(
+                      opacity: a,
+                      child: ScaleTransition(scale: a, child: c),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey('$range$change'),
+                      child: ChangePill(change, compact: true),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                '${tr('Cambio', 'Change')} ${range.changeLabel}',
+                style: t.bodySmall?.copyWith(color: p.faint),
+              ),
+              const SizedBox(height: 10),
+              () {
+                final chart = (series?.length ?? 0) >= 2
+                    ? FlowChart(series!, color: color, grid: true)
+                    : const Center(child: Skeleton(height: 120));
+                return widget.expand
+                    ? Expanded(child: chart)
+                    : SizedBox(height: 140, child: chart);
+              }(),
+              const SizedBox(height: 12),
+              Segmented(
+                labels: [for (final r in _heroRanges) r.label],
+                index: _heroRanges.indexOf(range),
+                onChanged: (i) => _pick(_heroRanges[i]),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BitcoinTile extends StatelessWidget {
+  final MarketState market;
+  final VoidCallback onTap;
+  final bool expand;
+  const _BitcoinTile({
+    required this.market,
+    required this.onTap,
+    this.expand = false,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    return ListenableBuilder(
+      listenable: market,
+      builder: (context, _) {
+        final q = market.quotes['BTC-USD'];
+        final day = market.dayChart('BTC-USD');
+        final hist = day.length >= 2
+            ? [for (final x in day) x.price]
+            : market.history['BTC-USD'];
+        final ch = market.dayChangePct('BTC-USD');
+        return PCard(
+          onTap: onTap,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bitcoin', style: t.bodySmall),
+              const SizedBox(height: 6),
+              q == null
+                  ? const Skeleton(height: 24, width: 110)
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: CountUp(
+                        q.price,
+                        format: (v) => 'US\$${fmtNum(v, dec: 0)}',
+                        style: t.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w300,
+                          fontSize: 26,
+                          letterSpacing: -0.8,
+                          fontFeatures: tabular,
+                        ),
+                      ),
+                    ),
+              const SizedBox(height: 6),
+              ChangePill(ch, compact: true),
+              const SizedBox(height: 10),
+              () {
+                final chart = (hist?.length ?? 0) >= 2
+                    ? FlowChart(
+                        hist!,
+                        color: p.change(ch),
+                        fill: false,
+                        dot: false,
+                        strokeWidth: 2,
+                      )
+                    : const SizedBox.shrink();
+                return expand
+                    ? Expanded(child: chart)
+                    : SizedBox(height: 48, child: chart);
+              }(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Meta de inflación de cada banco central (punto medio del rango).
+const inflationTargets = {
+  'CO': 3.0,
+  'US': 2.0,
+  'XM': 2.0,
+  'MX': 3.0,
+  'BR': 3.0,
+  'CL': 3.0,
+  'PE': 2.0,
+};
+
+/// Anillo con la inflación del país favorito frente a la meta.
+class _InflationRing extends StatelessWidget {
+  final CountrySnapshot? snapshot;
+  final VoidCallback? onTap;
+  const _InflationRing({required this.snapshot, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    final s = snapshot;
+    final yoy = s?.lastYoY?.value;
+    final target = s == null ? null : inflationTargets[s.country.code];
+    // El anillo lleno es el doble de la meta: a la mitad, justo en la meta.
+    final frac = yoy == null || target == null ? 0.0 : yoy / (target * 2);
+    final color = yoy == null || target == null
+        ? p.accent
+        : (yoy > target + 1 ? p.accent : (yoy < target - 1 ? p.info : p.up));
+    return PCard(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s == null
+                ? tr('Inflación', 'Inflation')
+                : tr(
+                    'Inflación ${s.country.name}',
+                    '${s.country.name} inflation',
+                  ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: s == null
+                ? const Skeleton(height: 84, width: 84)
+                : ProgressRing(
+                    value: frac,
+                    color: color,
+                    center: Text(
+                      yoy == null ? '—' : fmtPct(yoy),
+                      style: t.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w400,
+                        fontFeatures: tabular,
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 8),
+          if (target != null)
+            Center(
+              child: Text(
+                '${tr('Meta', 'Target')}: ${fmtNum(target, dec: 0)}%',
+                style: t.bodySmall?.copyWith(color: p.muted),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tasas de política de cada país, en barras que crecen al aparecer.
+class _RatesCard extends StatelessWidget {
+  final List<(Country, double)> rates;
+  final AppState state;
+  const _RatesCard({required this.rates, required this.state});
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    final top = rates.map((r) => r.$2).reduce(math.max);
+    return PCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        children: [
+          for (var i = 0; i < rates.length; i++)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => openCountry(context, state, rates[i].$1.code),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 92,
+                      child: Text(
+                        rates[i].$1.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.bodySmall?.copyWith(
+                          color: rates[i].$1.code == state.favorite
+                              ? p.text
+                              : p.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GrowBar(
+                        value: top == 0 ? 0 : rates[i].$2 / top,
+                        index: i,
+                        color: rates[i].$1.code == state.favorite
+                            ? p.accent
+                            : p.accent.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 62,
+                      child: Text(
+                        fmtPct(rates[i].$2),
+                        textAlign: TextAlign.right,
+                        style: t.titleSmall?.copyWith(fontFeatures: tabular),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -303,7 +809,9 @@ class _TickerCard extends StatelessWidget {
                       child: Text(
                         value!,
                         style: t.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 22,
+                          letterSpacing: -0.6,
                           fontFeatures: tabular,
                         ),
                       ),
@@ -349,12 +857,7 @@ class _FavoriteCard extends StatelessWidget {
     final prevRate = s.previousRate;
     return PCard(
       onTap: () => openCountry(context, state, c.code),
-      padding: const EdgeInsets.all(20),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [p.surface2, p.surface],
-      ),
+      padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -379,7 +882,7 @@ class _FavoriteCard extends StatelessWidget {
             builder: (context, box) {
               final wide = box.maxWidth > 520;
               final a = Stat(
-                label: 'Inflación anual',
+                label: tr('Inflación anual', 'Annual inflation'),
                 value: yoy == null ? '—' : fmtPct(yoy.value),
                 trailing: yoy != null && prev != null
                     ? ChangePill(
@@ -403,15 +906,16 @@ class _FavoriteCard extends StatelessWidget {
                       )
                     : null,
                 caption: prevRate == null
-                    ? 'Sin cambios recientes'
-                    : 'vs. anterior',
+                    ? tr('Sin cambios recientes', 'No recent changes')
+                    : tr('vs. anterior', 'vs. previous'),
               );
               final chart = s.inflationYoY.length >= 2
                   ? SizedBox(
                       height: 72,
-                      child: Sparkline(
+                      child: FlowChart(
                         s.inflationYoY.map((o) => o.value).toList(),
                         color: p.accent,
+                        strokeWidth: 2,
                       ),
                     )
                   : const SizedBox.shrink();
@@ -575,7 +1079,9 @@ class _NewsRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        n.isRate ? 'TASAS' : 'INFLACIÓN',
+                        n.isRate
+                            ? tr('TASAS', 'RATES')
+                            : tr('INFLACIÓN', 'INFLATION'),
                         style: t.labelSmall?.copyWith(
                           color: n.isRate ? p.info : p.warn,
                         ),
@@ -603,7 +1109,7 @@ class _NewsRow extends StatelessWidget {
 
 void openCountry(BuildContext context, AppState state, String code) {
   Navigator.of(context).push(
-    MaterialPageRoute(
+    SmoothRoute(
       builder: (_) =>
           CountryDetailScreen(state: state, country: countryByCode(code)),
     ),
