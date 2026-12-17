@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'analytics/analytics.dart';
 import 'data/market_api.dart';
 
 /// Acciones por defecto (suposición, editable en la app).
@@ -163,6 +164,11 @@ class MarketState extends ChangeNotifier {
           errors.remove(e.key);
         } catch (err) {
           errors[e.key] = err.toString();
+          Analytics.sourceError(switch (e.key) {
+            'FX' || 'BTC-USD' => 'coinbase',
+            'TRM' => 'datos_gov_co',
+            _ => 'yahoo_acciones',
+          }, err);
         }
       }),
     ]);

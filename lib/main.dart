@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'analytics/analytics.dart';
 import 'app_state.dart';
 import 'market_state.dart';
 import 'newsletter/newsletter_state.dart';
@@ -19,6 +22,8 @@ import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Medición de visitas y errores (apagada si Firebase no está configurado).
+  unawaited(Analytics.init().then((_) => Analytics.tab(0)));
   final state = AppState()..init();
   final market = MarketState()..init();
   final news = NewsletterState()..init();
@@ -104,7 +109,10 @@ class _ShellState extends State<Shell> {
   }
 
   void go(int i) {
-    if (i != index) HapticFeedback.selectionClick();
+    if (i != index) {
+      HapticFeedback.selectionClick();
+      Analytics.tab(i);
+    }
     setState(() => index = i);
   }
 
