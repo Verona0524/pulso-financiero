@@ -33,6 +33,7 @@ Future<void> loadFonts() async {
   }
 
   await load('Inter', [
+    'assets/fonts/Inter-Light.ttf',
     'assets/fonts/Inter-Regular.ttf',
     'assets/fonts/Inter-Medium.ttf',
     'assets/fonts/Inter-SemiBold.ttf',
@@ -338,7 +339,7 @@ Future<void> shot(
   String name,
   Size size, {
   int tab = 0,
-  ThemeMode mode = ThemeMode.dark,
+  ThemeMode mode = ThemeMode.light,
   Future<void> Function()? then,
 }) async {
   final (state, market) = await setup(tester);
@@ -352,18 +353,18 @@ Future<void> shot(
   market.stop();
   await tester.pump(const Duration(milliseconds: 300));
   if (tab > 0) {
-    // En teléfono solo se ve el nombre de la sección activa: se toca el ícono.
-    const icons = [
-      Icons.space_dashboard_outlined,
-      Icons.show_chart_rounded,
-      Icons.public_outlined,
-      Icons.event_outlined,
-      Icons.calculate_outlined,
-      Icons.newspaper_outlined,
-      Icons.notifications_none_rounded,
-      Icons.savings_outlined,
+    // Cada pestaña lleva una clave con su nombre (teléfono y Mac).
+    const names = [
+      'Inicio',
+      'Mercados',
+      'Países',
+      'Calendario',
+      'Calculadoras',
+      'Newsletter',
+      'Alertas',
+      'Ahorro',
     ];
-    await tester.tap(find.byIcon(icons[tab]).last);
+    await tester.tap(find.byKey(ValueKey('nav-${names[tab]}')));
     await tester.pump(const Duration(milliseconds: 400));
   }
   if (then != null) await then();
@@ -635,7 +636,7 @@ void main() {
   );
   testWidgets(
     'inicio claro',
-    (t) => shot(t, '09_inicio_claro', phone, mode: ThemeMode.light),
+    (t) => shot(t, '09_inicio_oscuro', phone, mode: ThemeMode.dark),
   );
   testWidgets('mac', (t) => shot(t, '10_mac_inicio', mac));
   testWidgets('ahorro', (t) => shot(t, '51_ahorro_en_app', phone, tab: 7));

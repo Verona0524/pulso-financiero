@@ -444,29 +444,29 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color;
 }
 
-/// Barra horizontal que crece desde la izquierda.
+/// Barra de bloques redondeados que se van llenando de izquierda a derecha;
+/// lo que falta se ve rayado, como en los tableros de referencia.
 class GrowBar extends StatelessWidget {
   final double value; // 0..1
   final Color color;
   final int index;
   final double height;
+  final int segments;
   const GrowBar({
     super.key,
     required this.value,
     required this.color,
     this.index = 0,
-    this.height = 8,
+    this.height = 14,
+    this.segments = 10,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final r = BorderRadius.circular(height / 2);
     final reduce = reduceMotion(context);
-    return Container(
+    return SizedBox(
       height: height,
-      decoration: BoxDecoration(color: p.surface2, borderRadius: r),
-      alignment: Alignment.centerLeft,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: value.clamp(0, 1)),
         duration: reduce
@@ -477,15 +477,62 @@ class GrowBar extends StatelessWidget {
           1,
           curve: kEase,
         ),
-        builder: (context, v, _) => FractionallySizedBox(
-          widthFactor: v,
-          child: Container(
-            decoration: BoxDecoration(color: color, borderRadius: r),
-          ),
+        builder: (context, v, _) => CustomPaint(
+          size: Size.infinite,
+          painter: _SegPainter(v, segments, color, p.surface2, p.border),
         ),
       ),
     );
   }
+}
+
+class _SegPainter extends CustomPainter {
+  final double v;
+  final int n;
+  final Color color, track, stripe;
+  _SegPainter(this.v, this.n, this.color, this.track, this.stripe);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    const gap = 4.0;
+    final w = (s.width - gap * (n - 1)) / n;
+    final r = Radius.circular(math.min(s.height / 2, 6));
+    final filled = v * n;
+    for (var i = 0; i < n; i++) {
+      final rect = RRect.fromLTRBR(
+        i * (w + gap),
+        0,
+        i * (w + gap) + w,
+        s.height,
+        r,
+      );
+      final f = (filled - i).clamp(0.0, 1.0);
+      if (f >= 1) {
+        canvas.drawRRect(rect, Paint()..color = color);
+        continue;
+      }
+      // Bloque vacío: fondo suave con rayas diagonales.
+      canvas.save();
+      canvas.clipRRect(rect);
+      canvas.drawRect(rect.outerRect, Paint()..color = track);
+      final sp = Paint()
+        ..color = stripe
+        ..strokeWidth = 1.5;
+      for (var x = rect.left - s.height; x < rect.right; x += 5) {
+        canvas.drawLine(Offset(x, s.height), Offset(x + s.height, 0), sp);
+      }
+      if (f > 0) {
+        canvas.drawRect(
+          Rect.fromLTWH(rect.left, 0, w * f, s.height),
+          Paint()..color = color,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SegPainter o) => o.v != v || o.color != color;
 }
 
 /// Cambio entre pestañas: la nueva entra con un fundido y sube un poco.
@@ -555,7 +602,7 @@ class FloatingNavBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(30),
           child: BackdropFilter(
             filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: Container(
@@ -565,7 +612,7 @@ class FloatingNavBar extends StatelessWidget {
                 color: (dark ? const Color(0xFF161616) : p.surface).withValues(
                   alpha: 0.92,
                 ),
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(30),
                 border: Border.all(color: p.border),
                 boxShadow: [
                   BoxShadow(
@@ -591,10 +638,15 @@ class FloatingNavBar extends StatelessWidget {
                         width: w,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: p.accent.withValues(
-                              alpha: dark ? 0.16 : 0.13,
-                            ),
-                            borderRadius: BorderRadius.circular(21),
+                            color: p.accent,
+                            borderRadius: BorderRadius.circular(25),
+                            boxShadow: [
+                              BoxShadow(
+                                color: p.accent.withValues(alpha: 0.35),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -620,7 +672,11 @@ class FloatingNavBar extends StatelessWidget {
     final on = i == index;
     final d = dests[i];
     final icon = Icon(on ? d.$3 : d.$2, size: 22);
+    // Con muchas pestañas el nombre no cabe: solo ícono (el nombre queda
+    // para lectores de pantalla y en el mensaje al mantener presionado).
+    final showLabel = on && dests.length <= 6;
     return Semantics(
+      key: ValueKey('nav-${d.$1}'),
       button: true,
       selected: on,
       label: d.$1,
@@ -634,7 +690,7 @@ class FloatingNavBar extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: () => onTap(i),
             child: TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: on ? p.accent : p.muted),
+              tween: ColorTween(end: on ? Colors.white : p.muted),
               duration: const Duration(milliseconds: 250),
               builder: (context, c, _) => Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -646,10 +702,10 @@ class FloatingNavBar extends StatelessWidget {
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
                     curve: kEase,
-                    height: on ? 16 : 0,
+                    height: showLabel ? 16 : 0,
                     alignment: Alignment.bottomCenter,
                     child: AnimatedOpacity(
-                      opacity: on ? 1 : 0,
+                      opacity: showLabel ? 1 : 0,
                       duration: const Duration(milliseconds: 220),
                       child: OverflowBox(
                         maxWidth: 120,
@@ -672,6 +728,135 @@ class FloatingNavBar extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Navegación de pantallas anchas (Mac, iPad): logo y pestañas tipo píldora
+/// arriba; la activa se rellena de naranja. Alertas va como campana a la
+/// derecha.
+class TopPillNav extends StatelessWidget {
+  final List<NavDest> dests;
+  final int index;
+  final ValueChanged<int> onTap;
+  final Widget logo;
+  final int badge;
+  const TopPillNav({
+    super.key,
+    required this.dests,
+    required this.index,
+    required this.onTap,
+    required this.logo,
+    this.badge = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final alerts = dests.indexWhere((d) => d.$1 == 'Alertas');
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 14, 24, 6),
+        child: Row(
+          children: [
+            logo,
+            const SizedBox(width: 20),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < dests.length; i++)
+                      if (i != alerts)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _pill(context, i),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+            if (alerts >= 0) ...[
+              const SizedBox(width: 12),
+              Pressable(
+                onTap: () => onTap(alerts),
+                scale: 0.9,
+                child: Material(
+                  key: ValueKey('nav-${dests[alerts].$1}'),
+                  color: index == alerts ? p.accent : p.surface,
+                  shape: CircleBorder(side: BorderSide(color: p.border)),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => onTap(alerts),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Badge(
+                        isLabelVisible: badge > 0,
+                        backgroundColor: p.down,
+                        label: Text('$badge'),
+                        child: Icon(
+                          index == alerts ? dests[alerts].$3 : dests[alerts].$2,
+                          size: 20,
+                          color: index == alerts ? Colors.white : p.text,
+                          semanticLabel: dests[alerts].$1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(BuildContext context, int i) {
+    final p = context.pal;
+    final on = i == index;
+    return Pressable(
+      key: ValueKey('nav-${dests[i].$1}'),
+      onTap: () => onTap(i),
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          onTap: () => onTap(i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: kEase,
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? p.accent : p.surface,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: on ? p.accent : p.border),
+              boxShadow: on
+                  ? [
+                      BoxShadow(
+                        color: p.accent.withValues(alpha: 0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: on ? Colors.white : p.text,
+              ),
+              child: Text(dests[i].$1),
             ),
           ),
         ),

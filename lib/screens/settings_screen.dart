@@ -22,7 +22,7 @@ class SettingsScreen extends StatelessWidget {
             : state.data.values
                   .map((s) => s.fetchedAt)
                   .reduce((a, b) => a.isAfter(b) ? a : b);
-        final mode = state.themeMode ?? ThemeMode.dark;
+        final mode = state.themeMode ?? ThemeMode.light;
         return Scaffold(
           appBar: AppBar(title: const Text('Ajustes')),
           body: ContentWidth(
@@ -34,14 +34,14 @@ class SettingsScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Segmented(
-                    labels: const ['Oscuro', 'Claro', 'Sistema'],
+                    labels: const ['Claro', 'Oscuro', 'Sistema'],
                     index: [
-                      ThemeMode.dark,
                       ThemeMode.light,
+                      ThemeMode.dark,
                       ThemeMode.system,
                     ].indexOf(mode),
                     onChanged: (i) => state.setThemeMode(
-                      [ThemeMode.dark, ThemeMode.light, ThemeMode.system][i],
+                      [ThemeMode.light, ThemeMode.dark, ThemeMode.system][i],
                     ),
                   ),
                 ),

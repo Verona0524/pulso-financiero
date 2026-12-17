@@ -25,7 +25,7 @@ class PCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final r = BorderRadius.circular(20);
+    final r = BorderRadius.circular(28);
     final card = Material(
       color: Colors.transparent,
       child: Ink(
@@ -353,7 +353,7 @@ class Segmented extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: p.surface2,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(99),
       ),
       child: LayoutBuilder(
         builder: (context, box) {
@@ -371,9 +371,15 @@ class Segmented extends StatelessWidget {
                 bottom: 0,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: p.border),
+                    color: p.accent,
+                    borderRadius: BorderRadius.circular(99),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.accent.withValues(alpha: 0.28),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -392,8 +398,8 @@ class Segmented extends StatelessWidget {
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: i == index ? p.text : p.muted,
+                              fontWeight: FontWeight.w500,
+                              color: i == index ? Colors.white : p.muted,
                             ),
                             child: Text(
                               labels[i],

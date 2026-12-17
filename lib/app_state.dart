@@ -26,7 +26,7 @@ class AppState extends ChangeNotifier {
   Set<String> alertCountries = {for (final c in countries) c.code};
   bool alertRates = true;
   bool alertInflation = true;
-  ThemeMode? themeMode; // null = oscuro por defecto
+  ThemeMode? themeMode; // null = claro por defecto
   Map<String, String> _seen = {}; // clave -> último periodo visto
   List<NewsItem> unseen = [];
 

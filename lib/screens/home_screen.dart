@@ -47,6 +47,21 @@ class HomeScreen extends StatelessWidget {
         if (state.data[c.code]?.currentRate case final r?) (c, r.value),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
 
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    Widget hero(bool expand) =>
+        _DollarHero(market: market, expand: expand, onTap: () => onNavigate(1));
+    Widget btc(bool expand) => _BitcoinTile(
+      market: market,
+      expand: expand,
+      onTap: () => onNavigate(1),
+    );
+    Widget ring() => _InflationRing(
+      snapshot: fav,
+      onTap: fav == null
+          ? null
+          : () => openCountry(context, state, fav.country.code),
+    );
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -70,9 +85,12 @@ class HomeScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(cap(longDate(now)), style: t.labelMedium),
+                              Text(
+                                'Resumen de hoy · ${cap(longDate(now))}',
+                                style: t.bodySmall,
+                              ),
                               const SizedBox(height: 4),
-                              Text(greeting(now), style: t.headlineLarge),
+                              Text(greeting(now), style: t.displaySmall),
                             ],
                           ),
                         ),
@@ -113,49 +131,58 @@ class HomeScreen extends StatelessWidget {
                     onRetry: state.refresh,
                   ),
 
-                // Dólar: tarjeta principal con gráfica por periodo
-                enter(
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: _DollarHero(
-                      market: market,
-                      onTap: () => onNavigate(1),
+                // Dólar (grande), Bitcoin e inflación del país favorito.
+                // En Mac quedan lado a lado, como un tablero.
+                if (wide)
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: SizedBox(
+                        height: 480,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 3, child: hero(true)),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: btc(true)),
+                                  const SizedBox(height: 16),
+                                  Expanded(child: ring()),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: hero(false),
                     ),
                   ),
-                ),
-
-                // Bitcoin e inflación del país favorito
-                enter(
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: _BitcoinTile(
-                              market: market,
-                              onTap: () => onNavigate(1),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _InflationRing(
-                              snapshot: fav,
-                              onTap: fav == null
-                                  ? null
-                                  : () => openCountry(
-                                      context,
-                                      state,
-                                      fav.country.code,
-                                    ),
-                            ),
-                          ),
-                        ],
+                  enter(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: btc(false)),
+                            const SizedBox(width: 12),
+                            Expanded(child: ring()),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
 
                 // Cinta de mercados
                 enter(
@@ -359,7 +386,14 @@ const _heroRanges = [
 class _DollarHero extends StatefulWidget {
   final MarketState market;
   final VoidCallback onTap;
-  const _DollarHero({required this.market, required this.onTap});
+
+  /// La gráfica ocupa todo el alto que sobra (tablero en Mac).
+  final bool expand;
+  const _DollarHero({
+    required this.market,
+    required this.onTap,
+    this.expand = false,
+  });
   @override
   State<_DollarHero> createState() => _DollarHeroState();
 }
@@ -401,28 +435,24 @@ class _DollarHeroState extends State<_DollarHero> {
             : (series == null || series.first == 0
                   ? null
                   : (series.last / series.first - 1) * 100);
-        final up = (change ?? 0) >= 0;
-        final color = change == null ? p.accent : (up ? p.up : p.down);
+        final color =
+            p.accent; // la línea siempre naranja; el chip dice si sube
         return PCard(
           onTap: widget.onTap,
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.alphaBlend(color.withValues(alpha: 0.10), p.surface),
-              p.surface,
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Dólar hoy · USD/COP',
-                      style: t.labelMedium?.copyWith(color: p.muted),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('USD/COP · en pesos', style: t.bodySmall),
+                        const SizedBox(height: 2),
+                        Text('Dólar hoy', style: t.headlineSmall),
+                      ],
                     ),
                   ),
                   if (m.running) ...[
@@ -453,9 +483,9 @@ class _DollarHeroState extends State<_DollarHero> {
                               format: (v) => '\$${fmtNum(v)}',
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 36,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1,
+                                fontSize: 46,
+                                fontWeight: FontWeight.w300,
+                                letterSpacing: -1.8,
                                 color: p.text,
                                 fontFeatures: tabular,
                               ),
@@ -481,12 +511,14 @@ class _DollarHeroState extends State<_DollarHero> {
                 style: t.bodySmall?.copyWith(color: p.faint),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                height: 140,
-                child: (series?.length ?? 0) >= 2
+              () {
+                final chart = (series?.length ?? 0) >= 2
                     ? FlowChart(series!, color: color, grid: true)
-                    : const Center(child: Skeleton(height: 120)),
-              ),
+                    : const Center(child: Skeleton(height: 120));
+                return widget.expand
+                    ? Expanded(child: chart)
+                    : SizedBox(height: 140, child: chart);
+              }(),
               const SizedBox(height: 12),
               Segmented(
                 labels: [for (final r in _heroRanges) r.label],
@@ -504,7 +536,12 @@ class _DollarHeroState extends State<_DollarHero> {
 class _BitcoinTile extends StatelessWidget {
   final MarketState market;
   final VoidCallback onTap;
-  const _BitcoinTile({required this.market, required this.onTap});
+  final bool expand;
+  const _BitcoinTile({
+    required this.market,
+    required this.onTap,
+    this.expand = false,
+  });
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -524,7 +561,7 @@ class _BitcoinTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Bitcoin', style: t.labelMedium?.copyWith(color: p.muted)),
+              Text('Bitcoin', style: t.bodySmall),
               const SizedBox(height: 6),
               q == null
                   ? const Skeleton(height: 24, width: 110)
@@ -535,7 +572,9 @@ class _BitcoinTile extends StatelessWidget {
                         q.price,
                         format: (v) => 'US\$${fmtNum(v, dec: 0)}',
                         style: t.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w300,
+                          fontSize: 26,
+                          letterSpacing: -0.8,
                           fontFeatures: tabular,
                         ),
                       ),
@@ -543,9 +582,8 @@ class _BitcoinTile extends StatelessWidget {
               const SizedBox(height: 6),
               ChangePill(ch, compact: true),
               const SizedBox(height: 10),
-              SizedBox(
-                height: 48,
-                child: (hist?.length ?? 0) >= 2
+              () {
+                final chart = (hist?.length ?? 0) >= 2
                     ? FlowChart(
                         hist!,
                         color: p.change(ch),
@@ -553,8 +591,11 @@ class _BitcoinTile extends StatelessWidget {
                         dot: false,
                         strokeWidth: 2,
                       )
-                    : const SizedBox.shrink(),
-              ),
+                    : const SizedBox.shrink();
+                return expand
+                    ? Expanded(child: chart)
+                    : SizedBox(height: 48, child: chart);
+              }(),
             ],
           ),
         );
@@ -590,7 +631,7 @@ class _InflationRing extends StatelessWidget {
     final frac = yoy == null || target == null ? 0.0 : yoy / (target * 2);
     final color = yoy == null || target == null
         ? p.accent
-        : (yoy > target + 1 ? p.warn : (yoy < target - 1 ? p.info : p.up));
+        : (yoy > target + 1 ? p.accent : (yoy < target - 1 ? p.info : p.up));
     return PCard(
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
@@ -601,7 +642,7 @@ class _InflationRing extends StatelessWidget {
             s == null ? 'Inflación' : 'Inflación ${s.country.name}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: t.labelMedium?.copyWith(color: p.muted),
+            style: t.bodySmall,
           ),
           const SizedBox(height: 10),
           Center(
@@ -613,7 +654,7 @@ class _InflationRing extends StatelessWidget {
                     center: Text(
                       yoy == null ? '—' : fmtPct(yoy),
                       style: t.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w400,
                         fontFeatures: tabular,
                       ),
                     ),
@@ -675,7 +716,7 @@ class _RatesCard extends StatelessWidget {
                         index: i,
                         color: rates[i].$1.code == state.favorite
                             ? p.accent
-                            : p.accent.withValues(alpha: 0.45),
+                            : p.accent.withValues(alpha: 0.55),
                       ),
                     ),
                     SizedBox(
@@ -746,7 +787,9 @@ class _TickerCard extends StatelessWidget {
                       child: Text(
                         value!,
                         style: t.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 22,
+                          letterSpacing: -0.6,
                           fontFeatures: tabular,
                         ),
                       ),
@@ -792,12 +835,7 @@ class _FavoriteCard extends StatelessWidget {
     final prevRate = s.previousRate;
     return PCard(
       onTap: () => openCountry(context, state, c.code),
-      padding: const EdgeInsets.all(20),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [p.surface2, p.surface],
-      ),
+      padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

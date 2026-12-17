@@ -33,7 +33,7 @@ class PulsoApp extends StatelessWidget {
     required this.state,
     required this.market,
     required this.news,
-    this.themeMode = ThemeMode.dark,
+    this.themeMode = ThemeMode.light,
   });
 
   @override
@@ -131,15 +131,6 @@ class _ShellState extends State<Shell> {
             Icons.notifications_rounded,
           ),
         ];
-        // El contador va en Alertas, esté donde esté en la lista.
-        Widget icon(int i, IconData d) => dests[i].$1 == 'Alertas' && badge > 0
-            ? Badge(
-                backgroundColor: p.down,
-                label: Text('$badge'),
-                child: Icon(d),
-              )
-            : Icon(d);
-
         final body = AnimatedSwitcher(
           duration: reduceMotion(context)
               ? Duration.zero
@@ -152,27 +143,15 @@ class _ShellState extends State<Shell> {
         // Pantallas anchas (Mac, iPad): barra lateral.
         if (MediaQuery.sizeOf(context).width >= 800) {
           return Scaffold(
-            body: Row(
+            body: Column(
               children: [
-                NavigationRail(
-                  selectedIndex: index,
-                  onDestinationSelected: go,
-                  labelType: NavigationRailLabelType.all,
-                  minWidth: 88,
-                  leading: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 12, 0, 20),
-                    child: _Logo(),
-                  ),
-                  destinations: [
-                    for (var i = 0; i < dests.length; i++)
-                      NavigationRailDestination(
-                        icon: icon(i, dests[i].$2),
-                        selectedIcon: icon(i, dests[i].$3),
-                        label: Text(dests[i].$1),
-                      ),
-                  ],
+                TopPillNav(
+                  dests: dests,
+                  index: index,
+                  onTap: go,
+                  logo: _Logo(),
+                  badge: badge,
                 ),
-                VerticalDivider(width: 1, color: p.border),
                 Expanded(child: body),
               ],
             ),
@@ -203,22 +182,27 @@ class _Logo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          colors: [p.accent, p.info],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: p.text, shape: BoxShape.circle),
+          child: Icon(Icons.monitor_heart_outlined, color: p.accent, size: 20),
         ),
-      ),
-      child: const Icon(
-        Icons.monitor_heart_outlined,
-        color: Color(0xFF04140D),
-        size: 22,
-      ),
+        const SizedBox(width: 10),
+        Text(
+          'Pulso',
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -0.4,
+            color: p.text,
+          ),
+        ),
+      ],
     );
   }
 }
