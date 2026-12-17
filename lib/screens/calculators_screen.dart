@@ -13,6 +13,7 @@ import '../models.dart';
 import '../ui/format.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import '../i18n.dart';
 
 /// Catálogo de calculadoras: destacadas + motor genérico con buscador,
 /// filtro por país y categorías.
@@ -46,43 +47,61 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
     (
       Icons.savings_rounded,
       p.accent,
-      'CDT e interés compuesto',
-      'Cuánto rinde tu dinero, con aportes y retención',
+      tr('CDT e interés compuesto', 'CDs and compound interest'),
+      tr(
+        'Cuánto rinde tu dinero, con aportes y retención',
+        'How much your money earns, with deposits and withholding',
+      ),
       () => CdtCalculator(state: widget.state),
     ),
     (
       Icons.account_balance_rounded,
       p.info,
-      'Crédito y cuota',
-      'Cuota mensual, intereses y tabla de pagos',
+      tr('Crédito y cuota', 'Loan and payment'),
+      tr(
+        'Cuota mensual, intereses y tabla de pagos',
+        'Monthly payment, interest and schedule',
+      ),
       () => const LoanCalculator(),
     ),
     (
       Icons.currency_exchange_rounded,
       p.warn,
-      'Conversor de divisas',
-      'Con las tasas en vivo de la pestaña Mercados',
+      tr('Conversor de divisas', 'Currency converter'),
+      tr(
+        'Con las tasas en vivo de la pestaña Mercados',
+        'With live rates from the Markets tab',
+      ),
       () => FxCalculator(market: widget.market),
     ),
     (
       Icons.trending_up_rounded,
       p.down,
-      'Inflación y poder adquisitivo',
-      'Cuánto vale hoy un monto del pasado',
+      tr('Inflación y poder adquisitivo', 'Inflation and purchasing power'),
+      tr(
+        'Cuánto vale hoy un monto del pasado',
+        'What a past amount is worth today',
+      ),
       () => InflationCalculator(state: widget.state),
     ),
     (
       Icons.percent_rounded,
       p.accent,
-      'Conversor de tasas',
-      'E.A., nominal mes vencido y mensual',
+      tr('Conversor de tasas', 'Rate converter'),
+      tr(
+        'E.A., nominal mes vencido y mensual',
+        'Effective annual, nominal and monthly',
+      ),
       () => const RateConverter(),
     ),
     (
       Icons.flag_rounded,
       p.info,
-      'Meta de ahorro',
-      'Cuánto ahorrar cada mes para llegar a tu meta',
+      tr('Meta de ahorro', 'Savings goal'),
+      tr(
+        'Cuánto ahorrar cada mes para llegar a tu meta',
+        'How much to save each month to reach your goal',
+      ),
       () => const SavingsGoalCalculator(),
     ),
   ];
@@ -108,7 +127,7 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
     // Con búsqueda, una sola lista por relevancia.
     final groups = <String, List<Calc>>{};
     if (q.isNotEmpty) {
-      if (results.isNotEmpty) groups['Resultados'] = results;
+      if (results.isNotEmpty) groups[tr('Resultados', 'Results')] = results;
     } else {
       for (final c in Cat.values) {
         final l = results.where((r) => r.cat == c).toList();
@@ -126,10 +145,13 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Calculadoras', style: t.headlineLarge),
+            Text(tr('Calculadoras', 'Calculators'), style: t.headlineLarge),
             const SizedBox(height: 4),
             Text(
-              '$total calculadoras financieras para 7 países',
+              tr(
+                '$total calculadoras financieras para 7 países',
+                '$total financial calculators for 7 countries',
+              ),
               style: t.bodySmall,
             ),
           ],
@@ -139,7 +161,10 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
         controller: search,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          hintText: 'Buscar: hipoteca, CDT, prima, ISR, IVA…',
+          hintText: tr(
+            'Buscar: hipoteca, CDT, prima, ISR, IVA…',
+            'Search: mortgage, CD, bonus, tax, VAT…',
+          ),
           prefixIcon: const Icon(Icons.search_rounded),
           suffixIcon: q.isEmpty
               ? null
@@ -158,7 +183,7 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: Pill(
-                label: 'Todos los países',
+                label: tr('Todos los países', 'All countries'),
                 selected: country == null,
                 onTap: () => setState(() => country = null),
               ),
@@ -183,7 +208,7 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: Pill(
-                label: 'Todas',
+                label: tr('Todas', 'All'),
                 selected: cat == null,
                 onTap: () => setState(() => cat = null),
               ),
@@ -203,7 +228,7 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
       ),
       const SizedBox(height: 16),
       if (showFeatured) ...[
-        _sectionTitle(t, 'Destacadas'),
+        _sectionTitle(t, tr('Destacadas', 'Featured')),
         GridView.count(
           crossAxisCount: wide ? 3 : 2,
           shrinkWrap: true,
@@ -248,7 +273,10 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: Text(
-            'No hay calculadoras para "$q". Prueba con otra palabra.',
+            tr(
+              'No hay calculadoras para "$q". Prueba con otra palabra.',
+              'No calculators for "$q". Try another word.',
+            ),
             style: t.bodyMedium,
             textAlign: TextAlign.center,
           ),
@@ -269,8 +297,12 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> {
         const SizedBox(height: 20),
       ],
       Text(
-        'Resultados de referencia. No son asesoría financiera: confirma '
-        'las condiciones exactas con tu banco o tu contador.',
+        tr(
+          'Resultados de referencia. No son asesoría financiera: confirma '
+              'las condiciones exactas con tu banco o tu contador.',
+          'Reference results. Not financial advice: confirm the exact '
+              'terms with your bank or accountant.',
+        ),
         style: t.bodySmall?.copyWith(color: p.faint),
         textAlign: TextAlign.center,
       ),
@@ -611,7 +643,7 @@ class _CdtCalculatorState extends State<CdtCalculator> {
     void upd(String _) => setState(() {});
 
     return _CalcPage(
-      title: 'CDT e interés compuesto',
+      title: tr('CDT e interés compuesto', 'CDs and compound interest'),
       subtitle:
           'La tasa es efectiva anual (E.A.), como la anuncian los bancos.',
       inputs: [
@@ -715,7 +747,7 @@ class _LoanCalculatorState extends State<LoanCalculator> {
     }
 
     return _CalcPage(
-      title: 'Crédito y cuota',
+      title: tr('Crédito y cuota', 'Loan and payment'),
       subtitle:
           'Cuota fija mensual (sistema francés). Sin seguros ni comisiones.',
       inputs: [
@@ -891,7 +923,7 @@ class _FxCalculatorState extends State<FxCalculator> {
             );
 
         return _CalcPage(
-          title: 'Conversor de divisas',
+          title: tr('Conversor de divisas', 'Currency converter'),
           subtitle: 'Usa las tasas en vivo que se actualizan cada 10 segundos.',
           inputs: [
             _Field(
@@ -987,7 +1019,10 @@ class _InflationCalculatorState extends State<InflationCalculator> {
     final end = months.isEmpty ? null : months.last;
 
     return _CalcPage(
-      title: 'Inflación y poder adquisitivo',
+      title: tr(
+        'Inflación y poder adquisitivo',
+        'Inflation and purchasing power',
+      ),
       subtitle: 'Con los datos oficiales de inflación que ya tiene la app.',
       inputs: [
         Text('País', style: t.labelMedium),
@@ -1088,7 +1123,7 @@ class _RateConverterState extends State<RateConverter> {
     final quarterly = math.pow(1 + monthly, 3) - 1;
 
     return _CalcPage(
-      title: 'Conversor de tasas',
+      title: tr('Conversor de tasas', 'Rate converter'),
       subtitle:
           'Convierte entre tasa efectiva anual, nominal anual mes vencido '
           'y tasa mensual.',
@@ -1155,7 +1190,7 @@ class _SavingsGoalCalculatorState extends State<SavingsGoalCalculator> {
     void upd(String _) => setState(() {});
 
     return _CalcPage(
-      title: 'Meta de ahorro',
+      title: tr('Meta de ahorro', 'Savings goal'),
       subtitle:
           'Cuánto ahorrar cada mes en una cuenta o fondo que paga interés.',
       inputs: [

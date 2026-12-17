@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n.dart';
+import 'ui/format.dart';
+
 import 'data/countries.dart';
 import 'data/repository.dart';
 import 'models.dart';
@@ -27,6 +30,9 @@ class AppState extends ChangeNotifier {
   bool alertRates = true;
   bool alertInflation = true;
   ThemeMode? themeMode; // null = claro por defecto
+
+  /// Idioma elegido; null = aún no lo eligió (primera vez que abre la app).
+  AppLang? lang;
   Map<String, String> _seen = {}; // clave -> último periodo visto
   List<NewsItem> unseen = [];
 
@@ -38,6 +44,9 @@ class AppState extends ChangeNotifier {
             .toSet();
     alertRates = prefs.getBool('alertRates') ?? true;
     alertInflation = prefs.getBool('alertInflation') ?? true;
+    final lg = prefs.getString('lang');
+    lang = AppLang.values.where((l) => l.name == lg).firstOrNull;
+    appLang = lang ?? AppLang.es;
     final tm = prefs.getString('themeMode');
     themeMode = ThemeMode.values.where((m) => m.name == tm).firstOrNull;
     final seen = prefs.getStringList('seen') ?? [];
@@ -84,15 +93,19 @@ class AppState extends ChangeNotifier {
         final mom = s.lastMoM;
         final prev = s.prevYoY;
         final parts = <String>[
-          'Anual: ${fmtPct(yoy.value)}',
+          '${tr('Anual', 'Annual')}: ${fmtPct(yoy.value)}',
           if (mom != null && sameMonth(mom.date, yoy.date))
-            'Mensual: ${fmtPct(mom.value)}',
-          if (prev != null) 'Mes anterior: ${fmtPct(prev.value)}',
+            '${tr('Mensual', 'Monthly')}: ${fmtPct(mom.value)}',
+          if (prev != null)
+            '${tr('Mes anterior', 'Previous month')}: ${fmtPct(prev.value)}',
         ];
         items.add(
           NewsItem(
             c,
-            'Inflación de ${monthName(yoy.date)}',
+            tr(
+              'Inflación de ${monthName(yoy.date)}',
+              '${monthName(yoy.date)} inflation',
+            ),
             parts.join(' · '),
             yoy.date,
             false,
@@ -107,22 +120,28 @@ class AppState extends ChangeNotifier {
         if (prevRate != null) {
           final diff = rate.value - prevRate.value;
           title = diff > 0
-              ? 'Subió la ${c.rateName.toLowerCase()}'
-              : 'Bajó la ${c.rateName.toLowerCase()}';
+              ? tr(
+                  'Subió la ${c.rateName.toLowerCase()}',
+                  '${c.rateName} went up',
+                )
+              : tr(
+                  'Bajó la ${c.rateName.toLowerCase()}',
+                  '${c.rateName} went down',
+                );
           // Fecha del último cambio: primer mes con el valor actual.
           final idx = s.policyRate.lastIndexWhere((o) => o.value != rate.value);
           if (idx >= 0 && idx + 1 < s.policyRate.length) {
             date = s.policyRate[idx + 1].date;
           }
         } else {
-          title = '${c.rateName} sin cambios';
+          title = tr('${c.rateName} sin cambios', '${c.rateName} unchanged');
         }
         items.add(
           NewsItem(
             c,
             title,
-            'Vigente: ${fmtPct(rate.value)}'
-            '${prevRate != null ? ' (antes ${fmtPct(prevRate.value)})' : ''}',
+            '${tr('Vigente', 'Current')}: ${fmtPct(rate.value)}'
+            '${prevRate != null ? ' (${tr('antes', 'before')} ${fmtPct(prevRate.value)})' : ''}',
             date,
             true,
           ),
@@ -147,7 +166,7 @@ class AppState extends ChangeNotifier {
           unseen.add(
             NewsItem(
               c,
-              'Nuevo dato de inflación',
+              tr('Nuevo dato de inflación', 'New inflation figure'),
               '${monthName(yoy.date)}: ${fmtPct(yoy.value)}',
               yoy.date,
               false,
@@ -164,8 +183,11 @@ class AppState extends ChangeNotifier {
           unseen.add(
             NewsItem(
               c,
-              'Cambio en ${c.rateName.toLowerCase()}',
-              'Ahora: ${fmtPct(rate.value)}',
+              tr(
+                'Cambio en ${c.rateName.toLowerCase()}',
+                '${c.rateName} changed',
+              ),
+              '${tr('Ahora', 'Now')}: ${fmtPct(rate.value)}',
               rate.date,
               true,
             ),
@@ -204,6 +226,14 @@ class AppState extends ChangeNotifier {
     ]);
   }
 
+  Future<void> setLang(AppLang l) async {
+    lang = l;
+    appLang = l;
+    (await SharedPreferences.getInstance()).setString('lang', l.name);
+    _computeUnseen();
+    notifyListeners();
+  }
+
   Future<void> setThemeMode(ThemeMode m) async {
     themeMode = m;
     (await SharedPreferences.getInstance()).setString('themeMode', m.name);
@@ -239,24 +269,9 @@ class AppState extends ChangeNotifier {
   }
 }
 
-const _months = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
-
-String monthName(DateTime d) => '${_months[d.month - 1]} ${d.year}';
-String shortDate(DateTime d) =>
-    '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}';
+String monthName(DateTime d) => monthYear(d);
+String shortDate(DateTime d) => '${d.day} ${monthShort(d)} ${d.year}';
 bool sameMonth(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month;
-String fmtPct(double v) => '${v.toStringAsFixed(2).replaceAll('.', ',')}%';
+String fmtPct(double v) =>
+    '${isEn ? v.toStringAsFixed(2) : v.toStringAsFixed(2).replaceAll('.', ',')}%';

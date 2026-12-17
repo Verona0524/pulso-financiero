@@ -9,6 +9,7 @@ import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import '../i18n.dart';
 
 /// Detalle de una acción: nombre y precio grandes, gráfica limpia de borde a
 /// borde y el selector de periodo debajo (1D, 1S, 1M, 6M, 1A, 5A, Máx).
@@ -34,13 +35,11 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
   Future<List<PricePoint>> _chart(ChartRange r) =>
       _charts.putIfAbsent(r, () => widget.m.api.stockChart(widget.symbol, r));
 
-  static const _wd = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-
   String _tooltip(DateTime d) => switch (range) {
     ChartRange.dia => HourlyChart.hhmm(d),
     ChartRange.semana ||
     ChartRange.mes ||
-    ChartRange.seisMeses => '${_wd[d.weekday - 1]} ${d.day} ${monthShort(d)}',
+    ChartRange.seisMeses => '${weekdayShort(d)} ${d.day} ${monthShort(d)}',
     _ => '${cap(monthShort(d))} ${d.year}',
   };
 
@@ -98,7 +97,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   name == null
-                                      ? 'Acción de EE. UU.'
+                                      ? tr('Acción de EE. UU.', 'US stock')
                                       : '$symbol • $name',
                                   style: t.titleMedium?.copyWith(
                                     color: p.muted,
@@ -178,13 +177,19 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                   ? TextButton(
                                       onPressed: () =>
                                           setState(() => _charts.remove(range)),
-                                      child: const Text(
-                                        'No se pudo cargar la gráfica. Reintentar',
+                                      child: Text(
+                                        tr(
+                                          'No se pudo cargar la gráfica. Reintentar',
+                                          'Couldn\'t load the chart. Retry',
+                                        ),
                                       ),
                                     )
                                   : snap.connectionState == ConnectionState.done
                                   ? Text(
-                                      'Sin datos para este periodo',
+                                      tr(
+                                        'Sin datos para este periodo',
+                                        'No data for this period',
+                                      ),
                                       style: t.bodySmall,
                                     )
                                   : const CircularProgressIndicator(),
@@ -215,31 +220,36 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Datos', style: t.headlineSmall),
+                          Text(tr('Datos', 'Data'), style: t.headlineSmall),
                           const SizedBox(height: 8),
                           _DataRow(
-                            'Cierre anterior',
+                            tr('Cierre anterior', 'Previous close'),
                             q?.prevClose == null ? '—' : _usd(q!.prevClose!),
                           ),
                           if (pts.length >= 2) ...[
                             _DataRow(
-                              'Máximo del periodo',
+                              tr('Máximo del periodo', 'Period high'),
                               _usd(pts.map((e) => e.price).reduce(math.max)),
                             ),
                             _DataRow(
-                              'Mínimo del periodo',
+                              tr('Mínimo del periodo', 'Period low'),
                               _usd(pts.map((e) => e.price).reduce(math.min)),
                             ),
                           ],
                           _DataRow(
-                            'Actualizado',
+                            tr('Actualizado', 'Updated'),
                             hhmmss(m.lastUpdate ?? DateTime.now()),
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Datos de Yahoo Finance; pueden tener unos minutos '
-                            'de retraso. Solo informativo: no es una '
-                            'recomendación de inversión.',
+                            tr(
+                              'Datos de Yahoo Finance; pueden tener unos minutos '
+                                  'de retraso. Solo informativo: no es una '
+                                  'recomendación de inversión.',
+                              'Data from Yahoo Finance; may be delayed a few '
+                                  'minutes. For information only: not an '
+                                  'investment recommendation.',
+                            ),
                             style: t.bodySmall?.copyWith(color: p.faint),
                           ),
                           if (m.errors[symbol] != null)
@@ -281,7 +291,9 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                             inList ? Icons.check_rounded : Icons.add_rounded,
                           ),
                           label: Text(
-                            inList ? 'En mi lista' : 'Añadir a mi lista',
+                            inList
+                                ? tr('En mi lista', 'In my list')
+                                : tr('Añadir a mi lista', 'Add to my list'),
                           ),
                         ),
                       ),
@@ -318,17 +330,23 @@ String marketStatus([DateTime? now]) {
   final mins = ny.hour * 60 + ny.minute;
   final weekday = ny.weekday <= 5;
   if (weekday && mins >= 570 && mins < 960) {
-    return 'Mercado abierto · cierra a las 4:00 p. m. (Nueva York)';
+    return tr(
+      'Mercado abierto · cierra a las 4:00 p. m. (Nueva York)',
+      'Market open · closes at 4:00 p.m. (New York)',
+    );
   }
   final String day;
   if (weekday && mins < 570) {
-    day = 'hoy';
+    day = tr('hoy', 'today');
   } else if (ny.weekday == DateTime.friday || ny.weekday == DateTime.saturday) {
-    day = 'el lunes';
+    day = tr('el lunes', 'on Monday');
   } else {
-    day = 'mañana';
+    day = tr('mañana', 'tomorrow');
   }
-  return 'Mercado cerrado. Abre $day, 9:30 a. m. (Nueva York)';
+  return tr(
+    'Mercado cerrado. Abre $day, 9:30 a. m. (Nueva York)',
+    'Market closed. Opens $day, 9:30 a.m. (New York)',
+  );
 }
 
 class _TickerCircle extends StatelessWidget {

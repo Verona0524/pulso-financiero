@@ -1,12 +1,22 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
 /// Curva de la app: arranca rápido y frena suave.
 const kEase = Curves.easeOutCubic;
+
+/// True en Mac, Windows y Linux: diseño de escritorio aunque la ventana
+/// sea angosta (pestañas arriba, tablero, cursor de mano).
+bool get isDesktop => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS ||
+  TargetPlatform.windows ||
+  TargetPlatform.linux => true,
+  _ => false,
+};
 
 /// True si el usuario pidió reducir el movimiento en su sistema.
 bool reduceMotion(BuildContext context) =>
@@ -149,15 +159,21 @@ class _PressableState extends State<Pressable> {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOut,
-        child: widget.child,
+    // En Mac la mano aparece al pasar el mouse por algo que se puede tocar.
+    return MouseRegion(
+      cursor: widget.onTap == null
+          ? MouseCursor.defer
+          : SystemMouseCursors.click,
+      child: Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? widget.scale : 1,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -573,6 +589,9 @@ class SmoothRoute<T> extends PageRouteBuilder<T> {
       );
 }
 
+/// Ícono de Alertas: la campana va aparte en Mac y lleva el contador.
+const kAlertsIcon = Icons.notifications_none_rounded;
+
 /// Destino de la barra de navegación.
 typedef NavDest = (String label, IconData icon, IconData selected);
 
@@ -676,7 +695,7 @@ class FloatingNavBar extends StatelessWidget {
     // para lectores de pantalla y en el mensaje al mantener presionado).
     final showLabel = on && dests.length <= 6;
     return Semantics(
-      key: ValueKey('nav-${d.$1}'),
+      key: ValueKey('nav-$i'),
       button: true,
       selected: on,
       label: d.$1,
@@ -757,7 +776,7 @@ class TopPillNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final alerts = dests.indexWhere((d) => d.$1 == 'Alertas');
+    final alerts = dests.indexWhere((d) => d.$2 == kAlertsIcon);
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -787,7 +806,7 @@ class TopPillNav extends StatelessWidget {
                 onTap: () => onTap(alerts),
                 scale: 0.9,
                 child: Material(
-                  key: ValueKey('nav-${dests[alerts].$1}'),
+                  key: ValueKey('nav-$alerts'),
                   color: index == alerts ? p.accent : p.surface,
                   shape: CircleBorder(side: BorderSide(color: p.border)),
                   child: InkWell(
@@ -821,7 +840,7 @@ class TopPillNav extends StatelessWidget {
     final p = context.pal;
     final on = i == index;
     return Pressable(
-      key: ValueKey('nav-${dests[i].$1}'),
+      key: ValueKey('nav-$i'),
       onTap: () => onTap(i),
       child: Semantics(
         button: true,

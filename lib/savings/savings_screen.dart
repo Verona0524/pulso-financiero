@@ -9,6 +9,7 @@ import 'plan.dart';
 import 'plan_screen.dart';
 import 'savings_state.dart';
 import 'wizard_screen.dart';
+import '../i18n.dart';
 
 SavingsState? _shared;
 
@@ -63,23 +64,32 @@ class _SavingsHome extends StatelessWidget {
               enter(
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-                  child: Text('Plantillas de ahorro', style: t.headlineMedium),
+                  child: Text(
+                    tr('Plantillas de ahorro', 'Savings templates'),
+                    style: t.headlineMedium,
+                  ),
                 ),
               ),
               enter(
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 18),
                   child: Text(
-                    'Escribe tu meta o elige una plantilla. Te armamos el '
-                    'calendario de cuotas y te avisamos el día que toca.',
+                    tr(
+                      'Escribe tu meta o elige una plantilla. Te armamos el '
+                          'calendario de cuotas y te avisamos el día que toca.',
+                      'Type your goal or pick a template. We build the '
+                          'installment calendar and remind you on each day.',
+                    ),
                     style: t.bodyMedium?.copyWith(color: p.muted),
                   ),
                 ),
               ),
+              enter(_CurrencyPicker(savings: s)),
+              const SizedBox(height: 14),
               enter(_GoalInputCard(savings: s)),
               if (s.plans.isNotEmpty) ...[
                 const SizedBox(height: 24),
-                enter(_label(t, 'Mis plantillas')),
+                enter(_label(t, tr('Mis plantillas', 'My templates'))),
                 for (final plan in s.plans)
                   enter(
                     Padding(
@@ -98,7 +108,7 @@ class _SavingsHome extends StatelessWidget {
                   ),
               ],
               const SizedBox(height: 24),
-              enter(_label(t, 'Plantillas listas')),
+              enter(_label(t, tr('Plantillas listas', 'Ready-made templates'))),
               enter(
                 LayoutBuilder(
                   builder: (context, c) {
@@ -109,17 +119,22 @@ class _SavingsHome extends StatelessWidget {
                       spacing: gap,
                       runSpacing: gap,
                       children: [
-                        for (var i = 0; i < savingsGoals.length; i++)
+                        for (var i = 0; i < s.currency.goals.length; i++)
                           SizedBox(
                             width: w,
                             child: Reveal(
+                              key: ValueKey('${s.currency.name}$i'),
                               index: i,
                               child: _GoalTile(
-                                goal: savingsGoals[i],
-                                level: i / (savingsGoals.length - 1),
+                                goal: s.currency.goals[i],
+                                currency: s.currency,
+                                level: i / (s.currency.goals.length - 1),
                                 index: i,
-                                onTap: () =>
-                                    _openWizard(context, s, savingsGoals[i]),
+                                onTap: () => _openWizard(
+                                  context,
+                                  s,
+                                  s.currency.goals[i],
+                                ),
                               ),
                             ),
                           ),
@@ -130,8 +145,12 @@ class _SavingsHome extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                'Las cuotas son una guía para separar tu dinero; la app no '
-                'mueve plata ni se conecta con tu banco.',
+                tr(
+                  'Las cuotas son una guía para separar tu dinero; la app no '
+                      'mueve plata ni se conecta con tu banco.',
+                  'Installments are a guide to set money aside; the app does not '
+                      'move money or connect to your bank.',
+                ),
                 style: t.bodySmall?.copyWith(color: p.faint),
                 textAlign: TextAlign.center,
               ),
@@ -188,8 +207,19 @@ class _GoalInputCardState extends State<_GoalInputCard> {
   String? get error {
     final g = goal;
     if (g == null) return null;
-    if (g < minGoal) return 'La meta mínima es ${cop(minGoal)}';
-    if (g > maxGoal) return 'La meta máxima es ${cop(maxGoal)}';
+    final c = widget.savings.currency;
+    if (g < c.minGoal) {
+      return tr(
+        'La meta mínima es ${money(c.minGoal, c)}',
+        'The minimum goal is ${money(c.minGoal, c)}',
+      );
+    }
+    if (g > c.maxGoal) {
+      return tr(
+        'La meta máxima es ${moneyShort(c.maxGoal, c)}',
+        'The maximum goal is ${moneyShort(c.maxGoal, c)}',
+      );
+    }
     return null;
   }
 
@@ -206,24 +236,16 @@ class _GoalInputCardState extends State<_GoalInputCard> {
     final p = context.pal;
     final t = Theme.of(context).textTheme;
     final g = goal;
-    const quick = [1000000, 2000000, 3500000, 5000000, 7000000, 10000000];
+    final cur = widget.savings.currency;
+    final quick = cur.quick;
     final big = t.displaySmall?.copyWith(fontSize: 28);
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            p.accent.withValues(alpha: 0.26),
-            p.info.withValues(alpha: 0.14),
-            p.surface,
-          ],
-          stops: const [0, 0.55, 1],
-        ),
+        borderRadius: BorderRadius.circular(28),
+        color: p.surface,
+        border: Border.all(color: p.border),
       ),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -240,7 +262,13 @@ class _GoalInputCardState extends State<_GoalInputCard> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text('¿Cuánto quieres ahorrar?', style: t.titleLarge),
+                child: Text(
+                  tr(
+                    '¿Cuánto quieres ahorrar?',
+                    'How much do you want to save?',
+                  ),
+                  style: t.titleLarge,
+                ),
               ),
             ],
           ),
@@ -256,11 +284,11 @@ class _GoalInputCardState extends State<_GoalInputCard> {
             style: big,
             cursorColor: p.accent,
             decoration: InputDecoration(
-              hintText: '3.500.000',
+              hintText: fmtNum(cur.quick[2].toDouble(), dec: 0),
               hintStyle: big?.copyWith(color: p.faint),
               prefixIcon: Padding(
                 padding: const EdgeInsets.only(left: 16, right: 6),
-                child: Text('\$', style: big?.copyWith(color: p.muted)),
+                child: Text(cur.symbol, style: big?.copyWith(color: p.muted)),
               ),
               prefixIconConstraints: const BoxConstraints(),
               filled: true,
@@ -294,8 +322,14 @@ class _GoalInputCardState extends State<_GoalInputCard> {
               key: ValueKey(error ?? g ?? 0),
               error ??
                   (g == null
-                      ? 'Escribe cualquier cifra en pesos o toca una sugerencia.'
-                      : 'Unos ${cop(g / 12)} al mes si lo ahorras en 1 año.'),
+                      ? tr(
+                          'Escribe cualquier cifra en ${cur.name.toLowerCase()} o toca una sugerencia.',
+                          'Type any amount in ${cur.name} or tap a suggestion.',
+                        )
+                      : tr(
+                          'Unos ${money(g / 12, cur)} al mes si lo ahorras en 1 año.',
+                          'About ${money(g / 12, cur)} a month if you save it in 1 year.',
+                        )),
               style: t.bodySmall?.copyWith(
                 color: error != null ? p.warn : p.muted,
               ),
@@ -309,7 +343,7 @@ class _GoalInputCardState extends State<_GoalInputCard> {
               itemCount: quick.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) => ChoiceChip(
-                label: Text(goalLabel(quick[i])),
+                label: Text(goalLabel(quick[i], cur)),
                 selected: g == quick[i],
                 showCheckmark: false,
                 onSelected: (_) => setState(() {
@@ -332,7 +366,12 @@ class _GoalInputCardState extends State<_GoalInputCard> {
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.arrow_forward_rounded),
               label: Text(
-                valid ? 'Armar mi plan de ${goalLabel(g!)}' : 'Armar mi plan',
+                valid
+                    ? tr(
+                        'Armar mi plan de ${goalLabel(g!, cur)}',
+                        'Build my ${goalLabel(g, cur)} plan',
+                      )
+                    : tr('Armar mi plan', 'Build my plan'),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -345,11 +384,13 @@ class _GoalInputCardState extends State<_GoalInputCard> {
 
 class _GoalTile extends StatelessWidget {
   final int goal;
+  final Currency currency;
   final double level;
   final int index;
   final VoidCallback onTap;
   const _GoalTile({
     required this.goal,
+    required this.currency,
     required this.level,
     required this.index,
     required this.onTap,
@@ -366,10 +407,7 @@ class _GoalTile extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          c.withValues(alpha: 0.2 + 0.1 * level),
-          p.surface,
-        ],
+        colors: [p.surface, p.surface],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,11 +432,14 @@ class _GoalTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(cop(goal), style: t.headlineSmall),
+            child: Text(moneyShort(goal, currency), style: t.headlineMedium),
           ),
           const SizedBox(height: 2),
           Text(
-            'Meta de ${goalLabel(goal)}',
+            tr(
+              'Meta de ${money(goal, currency)}',
+              'Goal of ${money(goal, currency)}',
+            ),
             style: t.bodySmall,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -412,7 +453,10 @@ class _GoalTile extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${cop(goal / 52)} a la semana',
+            tr(
+              '${money(goal / 52, currency)} a la semana',
+              '${money(goal / 52, currency)} a week',
+            ),
             style: t.labelMedium,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -436,10 +480,15 @@ class _PlanCard extends StatelessWidget {
     final next = plan.next;
     final late = plan.overdue(now).length;
     final (statusText, statusColor) = plan.done
-        ? ('¡Meta cumplida!', p.accent)
+        ? (tr('¡Meta cumplida!', 'Goal reached!'), p.accent)
         : late > 0
-        ? (late == 1 ? '1 cuota atrasada' : '$late cuotas atrasadas', p.warn)
-        : ('Vas al día', p.accent);
+        ? (
+            late == 1
+                ? tr('1 cuota atrasada', '1 late installment')
+                : tr('$late cuotas atrasadas', '$late late installments'),
+            p.warn,
+          )
+        : (tr('Vas al día', 'On track'), p.accent);
     return PCard(
       onTap: onTap,
       child: Row(
@@ -462,8 +511,12 @@ class _PlanCard extends StatelessWidget {
                 Text(plan.title, style: t.titleMedium),
                 const SizedBox(height: 2),
                 Text(
-                  '${cop(plan.saved)} de ${cop(plan.goal)} · '
-                  '${plan.paid.length} de ${plan.count} cuotas',
+                  tr(
+                    '${moneyShort(plan.saved, plan.currency)} de ${moneyShort(plan.goal, plan.currency)} · '
+                        '${plan.paid.length} de ${plan.count} cuotas',
+                    '${moneyShort(plan.saved, plan.currency)} of ${moneyShort(plan.goal, plan.currency)} · '
+                        '${plan.paid.length} of ${plan.count} installments',
+                  ),
                   style: t.bodySmall,
                 ),
                 const SizedBox(height: 8),
@@ -473,11 +526,11 @@ class _PlanCard extends StatelessWidget {
                   children: [
                     _Chip(statusText, statusColor),
                     if (plan.mode == SplitMode.balanced)
-                      _Chip('Balanceado', p.info),
+                      _Chip(tr('Balanceado', 'Balanced'), p.info),
                     if (next != null && !plan.done)
                       _Chip(
-                        'Próxima: ${weekdayShort(next.date)} ${next.date.day} '
-                        '${monthShort(next.date)} · ${cop(next.amount)}',
+                        '${tr('Próxima', 'Next')}: ${weekdayShort(next.date)} ${next.date.day} '
+                        '${monthShort(next.date)} · ${money(next.amount, plan.currency)}',
                         p.muted,
                       ),
                   ],
@@ -513,4 +566,59 @@ class _Chip extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Moneda en la que se ven y se crean las plantillas.
+class _CurrencyPicker extends StatelessWidget {
+  final SavingsState savings;
+  const _CurrencyPicker({required this.savings});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        children: [
+          for (final c in Currency.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Pressable(
+                onTap: () => savings.setCurrency(c),
+                child: Tooltip(
+                  message: c.name,
+                  child: GestureDetector(
+                    onTap: () => savings.setCurrency(c),
+                    child: AnimatedContainer(
+                      key: ValueKey('moneda-${c.code}'),
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c == savings.currency ? p.accent : p.surface,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: c == savings.currency ? p.accent : p.border,
+                        ),
+                      ),
+                      child: Text(
+                        c.code,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: c == savings.currency ? Colors.white : p.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

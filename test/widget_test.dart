@@ -161,7 +161,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      PulsoApp(state: state, market: market, news: NewsletterState()),
+      PulsoApp(
+        state: state,
+        market: market,
+        news: NewsletterState(),
+        askLanguage: false,
+      ),
     );
     await tester.runAsync(() => market.tick());
     await tester.pump();

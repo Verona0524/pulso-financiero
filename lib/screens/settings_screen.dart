@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../data/countries.dart';
 import '../ui/format.dart';
 import '../ui/kit.dart';
@@ -24,17 +25,21 @@ class SettingsScreen extends StatelessWidget {
                   .reduce((a, b) => a.isAfter(b) ? a : b);
         final mode = state.themeMode ?? ThemeMode.light;
         return Scaffold(
-          appBar: AppBar(title: const Text('Ajustes')),
+          appBar: AppBar(title: Text(tr('Ajustes', 'Settings'))),
           body: ContentWidth(
             max: 720,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: [
-                const SectionHeader('Apariencia'),
+                SectionHeader(tr('Apariencia', 'Appearance')),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Segmented(
-                    labels: const ['Claro', 'Oscuro', 'Sistema'],
+                    labels: [
+                      tr('Claro', 'Light'),
+                      tr('Oscuro', 'Dark'),
+                      tr('Sistema', 'System'),
+                    ],
                     index: [
                       ThemeMode.light,
                       ThemeMode.dark,
@@ -45,7 +50,16 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SectionHeader('País favorito'),
+                SectionHeader(tr('Idioma', 'Language')),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Segmented(
+                    labels: [for (final l in AppLang.values) l.label],
+                    index: AppLang.values.indexOf(appLang),
+                    onChanged: (i) => state.setLang(AppLang.values[i]),
+                  ),
+                ),
+                SectionHeader(tr('País favorito', 'Favorite country')),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: PCard(
@@ -85,7 +99,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SectionHeader('Datos'),
+                SectionHeader(tr('Datos', 'Data')),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: PCard(
@@ -94,11 +108,14 @@ class SettingsScreen extends StatelessWidget {
                       children: [
                         ListTile(
                           leading: Icon(Icons.sync_rounded, color: p.accent),
-                          title: Text('Actualizar ahora', style: t.titleSmall),
+                          title: Text(
+                            tr('Actualizar ahora', 'Refresh now'),
+                            style: t.titleSmall,
+                          ),
                           subtitle: Text(
                             updated == null
-                                ? 'Sin datos todavía'
-                                : 'Última actualización: ${monthShort(updated)} ${updated.day}, ${hhmmss(updated).substring(0, 5)}',
+                                ? tr('Sin datos todavía', 'No data yet')
+                                : '${tr('Última actualización', 'Last update')}: ${monthShort(updated)} ${updated.day}, ${hhmmss(updated).substring(0, 5)}',
                             style: t.bodySmall,
                           ),
                           onTap: state.loading ? null : state.refresh,
@@ -109,11 +126,19 @@ class SettingsScreen extends StatelessWidget {
                             Icons.info_outline_rounded,
                             color: p.muted,
                           ),
-                          title: Text('Fuentes', style: t.titleSmall),
+                          title: Text(
+                            tr('Fuentes', 'Sources'),
+                            style: t.titleSmall,
+                          ),
                           subtitle: Text(
-                            'BIS (inflación y tasas), Coinbase (Bitcoin y divisas), '
-                            'Yahoo Finance (acciones) y datos.gov.co (TRM). Información '
-                            'solo informativa; no es asesoría financiera.',
+                            tr(
+                              'BIS (inflación y tasas), Coinbase (Bitcoin y divisas), '
+                                  'Yahoo Finance (acciones) y datos.gov.co (TRM). Información '
+                                  'solo informativa; no es asesoría financiera.',
+                              'BIS (inflation and rates), Coinbase (Bitcoin and FX), '
+                                  'Yahoo Finance (stocks) and datos.gov.co (TRM). For '
+                                  'information only; not financial advice.',
+                            ),
                             style: t.bodySmall,
                           ),
                         ),

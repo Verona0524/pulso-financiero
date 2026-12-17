@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'format.dart';
 import 'motion.dart';
 import 'theme.dart';
+import '../i18n.dart';
 
 /// Tarjeta base: superficie con borde fino y esquinas suaves.
 class PCard extends StatelessWidget {
@@ -105,7 +107,7 @@ class ChangePill extends StatelessWidget {
         : v < 0
         ? Icons.arrow_drop_down_rounded
         : Icons.remove_rounded;
-    final txt = '${v.abs().toStringAsFixed(2).replaceAll('.', ',')}$suffix';
+    final txt = '${fmtNum(v.abs())}$suffix';
     return Container(
       padding: EdgeInsets.fromLTRB(2, compact ? 1 : 3, 8, compact ? 1 : 3),
       decoration: BoxDecoration(
@@ -510,7 +512,10 @@ class ErrorNote extends StatelessWidget {
             ),
           ),
           if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Reintentar')),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(tr('Reintentar', 'Retry')),
+            ),
         ],
       ),
     );

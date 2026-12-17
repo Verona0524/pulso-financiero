@@ -145,9 +145,12 @@ void main() {
     expect(parseGoal('3.500.000'), 3500000);
     expect(parseGoal('\$ 6000000'), 6000000);
     expect(parseGoal(''), isNull);
-    expect(goalLabel(3500000), '3,5 millones');
-    expect(goalLabel(7000000), '7 millones');
-    expect(goalLabel(1234567), '\$1.234.567');
+    expect(goalLabel(3500000), '\$3,5M');
+    expect(goalLabel(7000000), '\$7M');
+    expect(goalLabel(1234567), '\$1,23M');
+    expect(goalLabel(500000), '\$500.000');
+    expect(goalLabel(3000000, Currency.usd), 'US\$3M');
+    expect(money(2500, Currency.eur), '€2.500');
     final p = SavingsPlan(
       id: 1,
       goal: 3500000,

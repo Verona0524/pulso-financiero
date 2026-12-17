@@ -2,6 +2,101 @@
 // aporta; la app arma el calendario de cuotas y lo va "llenando" a medida que
 // marca los aportes como hechos.
 
+import '../i18n.dart';
+
+/// Monedas en las que se puede llevar una plantilla.
+enum Currency {
+  cop(
+    'COP',
+    r'$',
+    'Peso colombiano',
+    'Colombian peso',
+    100,
+    1000,
+    10000,
+    [1000000, 2000000, 3000000, 4000000, 5000000, 10000000, 20000000],
+    [1000000, 2000000, 3500000, 5000000, 7000000, 10000000],
+  ),
+  usd(
+    'USD',
+    r'US$',
+    'Dólar',
+    'US dollar',
+    1,
+    1,
+    10,
+    [500, 1000, 2000, 3000, 5000, 10000, 20000],
+    [500, 1000, 2500, 5000, 10000, 20000],
+  ),
+  eur(
+    'EUR',
+    '€',
+    'Euro',
+    'Euro',
+    1,
+    1,
+    10,
+    [500, 1000, 2000, 3000, 5000, 10000, 20000],
+    [500, 1000, 2500, 5000, 10000, 20000],
+  ),
+  gbp(
+    'GBP',
+    '£',
+    'Libra esterlina',
+    'British pound',
+    1,
+    1,
+    10,
+    [500, 1000, 2000, 3000, 5000, 10000, 20000],
+    [500, 1000, 2500, 5000, 10000, 20000],
+  ),
+  mxn(
+    'MXN',
+    r'MX$',
+    'Peso mexicano',
+    'Mexican peso',
+    1,
+    10,
+    100,
+    [5000, 10000, 20000, 30000, 50000, 100000, 200000],
+    [5000, 10000, 25000, 50000, 100000, 200000],
+  ),
+  clp(
+    'CLP',
+    r'CLP$',
+    'Peso chileno',
+    'Chilean peso',
+    100,
+    1000,
+    10000,
+    [500000, 1000000, 2000000, 3000000, 5000000, 10000000, 20000000],
+    [500000, 1000000, 2500000, 5000000, 10000000, 20000000],
+  );
+
+  final String code, symbol, _es, _en;
+
+  /// Las cuotas se redondean a múltiplos de [unit] (100 pesos, 1 dólar).
+  final int unit;
+  final int minInstallment, minGoal;
+
+  /// Metas de las plantillas listas y sugerencias rápidas.
+  final List<int> goals, quick;
+  const Currency(
+    this.code,
+    this.symbol,
+    this._es,
+    this._en,
+    this.unit,
+    this.minInstallment,
+    this.minGoal,
+    this.goals,
+    this.quick,
+  );
+
+  String get name => tr(_es, _en);
+  int get maxGoal => 2000000000;
+}
+
 /// Metas que ofrece la pestaña, en pesos colombianos.
 const savingsGoals = [
   1000000,
@@ -17,28 +112,57 @@ const savingsGoals = [
 const savingsTerms = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24];
 
 String termLabel(int months) => months == 24
-    ? '2 años'
+    ? tr('2 años', '2 years')
     : months == 12
-    ? '1 año'
+    ? tr('1 año', '1 year')
     : months == 1
-    ? '1 mes'
-    : '$months meses';
+    ? tr('1 mes', '1 month')
+    : tr('$months meses', '$months months');
 
 /// Cada cuánto se hace un aporte.
 enum Frequency {
-  daily('Diario', 'cada día', 'diarias'),
-  every2('Cada 2 días', 'cada 2 días', 'cada 2 días'),
-  every3('Cada 3 días', 'cada 3 días', 'cada 3 días'),
-  weekly('Semanal', 'cada semana', 'semanales'),
-  biweekly('Quincenal', 'cada 15 días', 'quincenales'),
-  monthly('Mensual', 'cada mes', 'mensuales');
+  daily('Diario', 'cada día', 'diarias', 'Daily', 'every day', 'daily'),
+  every2(
+    'Cada 2 días',
+    'cada 2 días',
+    'cada 2 días',
+    'Every 2 days',
+    'every 2 days',
+    'every 2 days',
+  ),
+  every3(
+    'Cada 3 días',
+    'cada 3 días',
+    'cada 3 días',
+    'Every 3 days',
+    'every 3 days',
+    'every 3 days',
+  ),
+  weekly('Semanal', 'cada semana', 'semanales', 'Weekly', 'every week', 'weekly'),
+  biweekly(
+    'Quincenal',
+    'cada 15 días',
+    'quincenales',
+    'Biweekly',
+    'every 15 days',
+    'biweekly',
+  ),
+  monthly('Mensual', 'cada mes', 'mensuales', 'Monthly', 'every month', 'monthly');
 
-  final String label;
-  final String every;
+  final String _label, _every, _plural, _labelEn, _everyEn, _pluralEn;
+  String get label => tr(_label, _labelEn);
+  String get every => tr(_every, _everyEn);
 
   /// Para "30 cuotas diarias", "4 cuotas semanales"...
-  final String plural;
-  const Frequency(this.label, this.every, this.plural);
+  String get plural => tr(_plural, _pluralEn);
+  const Frequency(
+    this._label,
+    this._every,
+    this._plural,
+    this._labelEn,
+    this._everyEn,
+    this._pluralEn,
+  );
 
   /// Días entre aportes, salvo el mensual, que va por meses del calendario.
   int? get stepDays => switch (this) {
@@ -56,7 +180,13 @@ class Installment {
   final int index;
   final DateTime date;
   final int amount;
-  const Installment(this.index, this.date, this.amount);
+  final Currency currency;
+  const Installment(
+    this.index,
+    this.date,
+    this.amount, [
+    this.currency = Currency.cop,
+  ]);
 }
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -89,14 +219,25 @@ List<DateTime> scheduleDates(DateTime start, int months, Frequency f) {
 /// Cómo se reparten las cuotas.
 enum SplitMode {
   /// Todas iguales (las primeras pueden llevar 100 pesos más).
-  equal('Cuotas iguales', 'Siempre la misma cuota'),
+  equal(
+    'Cuotas iguales',
+    'Siempre la misma cuota',
+    'Equal installments',
+    'Always the same amount',
+  ),
 
   /// Patrón alta, baja, intermedia que se repite.
-  balanced('Modo balanceado', 'Una alta, una baja y una intermedia');
+  balanced(
+    'Modo balanceado',
+    'Una alta, una baja y una intermedia',
+    'Balanced mode',
+    'One high, one low and one in between',
+  );
 
-  final String label;
-  final String hint;
-  const SplitMode(this.label, this.hint);
+  final String _label, _hint, _labelEn, _hintEn;
+  String get label => tr(_label, _labelEn);
+  String get hint => tr(_hint, _hintEn);
+  const SplitMode(this._label, this._hint, this._labelEn, this._hintEn);
 }
 
 /// Pesos del modo balanceado: alta, baja, intermedia.
@@ -113,10 +254,15 @@ const maxGoal = 2000000000;
 /// exacta (si la meta no es múltiplo de 100, la diferencia va en la primera).
 /// En [SplitMode.equal] ninguna cuota difiere de otra en más de 100 pesos; en
 /// [SplitMode.balanced] siguen el patrón alta, baja, intermedia.
-List<int> splitAmounts(int goal, int n, [SplitMode mode = SplitMode.equal]) {
+List<int> splitAmounts(
+  int goal,
+  int n, [
+  SplitMode mode = SplitMode.equal,
+  int unit = 100,
+]) {
   if (n <= 0) return const [];
-  final units = goal ~/ 100;
-  final rest = goal - units * 100;
+  final units = goal ~/ unit;
+  final rest = goal - units * unit;
   final weights = [
     for (var i = 0; i < n; i++)
       mode == SplitMode.equal ? 1.0 : balancedWeights[i % 3],
@@ -135,7 +281,7 @@ List<int> splitAmounts(int goal, int n, [SplitMode mode = SplitMode.equal]) {
   for (var k = 0; left > 0; k = (k + 1) % n, left--) {
     out[order[k]]++;
   }
-  final amounts = [for (final u in out) u * 100];
+  final amounts = [for (final u in out) u * unit];
   amounts[0] += rest;
   return amounts;
 }
@@ -147,6 +293,7 @@ class SavingsPlan {
   final int months;
   final Frequency frequency;
   final SplitMode mode;
+  final Currency currency;
   final DateTime start;
   final DateTime createdAt;
   bool remindersOn;
@@ -162,6 +309,7 @@ class SavingsPlan {
     required this.months,
     required this.frequency,
     this.mode = SplitMode.equal,
+    this.currency = Currency.cop,
     required DateTime start,
     DateTime? createdAt,
     this.remindersOn = true,
@@ -174,10 +322,10 @@ class SavingsPlan {
 
   late final List<Installment> installments = () {
     final dates = scheduleDates(start, months, frequency);
-    final amounts = splitAmounts(goal, dates.length, mode);
+    final amounts = splitAmounts(goal, dates.length, mode, currency.unit);
     return [
       for (var i = 0; i < dates.length; i++)
-        Installment(i, dates[i], amounts[i]),
+        Installment(i, dates[i], amounts[i], currency),
     ];
   }();
 
@@ -219,7 +367,7 @@ class SavingsPlan {
       if (!i.date.isAfter(_day(now))) i.amount,
   ].fold(0, (a, b) => a + b);
 
-  String get title => 'Meta de ${goalLabel(goal)}';
+  String get title => tr('Meta de ', 'Goal of ') + goalLabel(goal, currency);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -227,6 +375,7 @@ class SavingsPlan {
     'months': months,
     'frequency': frequency.name,
     'mode': mode.name,
+    'currency': currency.name,
     'start': start.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
     'remindersOn': remindersOn,
@@ -243,6 +392,9 @@ class SavingsPlan {
     mode:
         SplitMode.values.where((m) => m.name == j['mode']).firstOrNull ??
         SplitMode.equal,
+    currency:
+        Currency.values.where((c) => c.name == j['currency']).firstOrNull ??
+        Currency.cop,
     start: DateTime.parse(j['start'] as String),
     createdAt: DateTime.tryParse('${j['createdAt']}'),
     remindersOn: j['remindersOn'] as bool? ?? true,
@@ -252,27 +404,46 @@ class SavingsPlan {
   );
 }
 
-/// "$1.000.000"
-String cop(num v) {
-  final s = v.round().abs().toString().replaceAllMapped(
+/// Cifra entera con separador de miles: "1.000.000" (o "1,000,000" en
+/// inglés).
+String groupDigits(num v) {
+  final sep = isEn ? ',' : '.';
+  return v.round().abs().toString().replaceAllMapped(
     RegExp(r'(\d)(?=(\d{3})+$)'),
-    (m) => '${m[1]}.',
+    (m) => '${m[1]}$sep',
   );
-  return '${v < 0 ? '-' : ''}\$$s';
 }
 
-/// "1 millón", "20 millones", "3,5 millones"; otras cifras, en pesos.
-String goalLabel(int goal) {
-  if (goal == 1000000) return '1 millón';
-  if (goal >= 1000000 && goal % 100000 == 0) {
-    final m = goal / 1000000;
-    final txt = m == m.roundToDouble()
-        ? m.toStringAsFixed(0)
-        : m.toStringAsFixed(1).replaceAll('.', ',');
-    return '$txt millones';
-  }
-  return cop(goal);
+/// "$1.000.000", "US$500", "€2.000".
+String money(num v, [Currency c = Currency.cop]) =>
+    '${v < 0 ? '-' : ''}${c.symbol}${groupDigits(v)}';
+
+/// Compatibilidad: pesos colombianos.
+String cop(num v) => money(v);
+
+/// Cifra corta: de un millón en adelante con M ("$3M", "$3,5M");
+/// lo demás completo ("$200.000").
+String moneyShort(num v, [Currency c = Currency.cop]) {
+  if (v.abs() < 1000000) return money(v, c);
+  final m = v.abs() / 1000000;
+  var txt = m.toStringAsFixed(m >= 100 || m == m.roundToDouble() ? 0 : 2);
+  if (txt.contains('.')) txt = txt.replaceAll(RegExp(r'0+$'), '');
+  if (!isEn) txt = txt.replaceAll('.', ',');
+  return '${v < 0 ? '-' : ''}${c.symbol}${txt}M';
 }
+
+/// Cifra compacta para celdas pequeñas: "$3M", "$250 mil" ("$250K").
+String moneyCompact(num v, [Currency c = Currency.cop]) {
+  if (v.abs() >= 1000000) return moneyShort(v, c);
+  if (v.abs() >= 10000) {
+    final k = (v.abs() / 1000).round();
+    return '${v < 0 ? '-' : ''}${c.symbol}$k${tr(' mil', 'K')}';
+  }
+  return money(v, c);
+}
+
+/// Nombre corto de una meta: "$3M", "US$5.000".
+String goalLabel(int goal, [Currency c = Currency.cop]) => moneyShort(goal, c);
 
 /// Lee una cifra escrita por el usuario: "3.500.000", "3500000", "\$6.000.000".
 int? parseGoal(String text) {

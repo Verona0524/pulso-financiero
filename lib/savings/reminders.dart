@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'plan.dart';
+import '../i18n.dart';
 
 /// Un recordatorio para programar: la cuota [installment] del plan [plan].
 class Reminder {
@@ -14,10 +15,16 @@ class Reminder {
   Reminder(this.plan, this.installment, this.at);
 
   int get id => plan.id * 10000 + installment.index;
-  String get title => 'Hoy toca tu cuota de ahorro';
-  String get body =>
-      'Aparta ${cop(installment.amount)} para tu ${plan.title.toLowerCase()} '
-      '(cuota ${installment.index + 1} de ${plan.count}).';
+  String get title => tr(
+    'Hoy toca tu cuota de ahorro',
+    'Your savings installment is due today',
+  );
+  String get body => tr(
+    'Aparta ${money(installment.amount, plan.currency)} para tu ${plan.title.toLowerCase()} '
+        '(cuota ${installment.index + 1} de ${plan.count}).',
+    'Set aside ${money(installment.amount, plan.currency)} for your ${plan.title.toLowerCase()} '
+        '(installment ${installment.index + 1} of ${plan.count}).',
+  );
 }
 
 /// Elige los próximos recordatorios de todas las plantillas. iOS solo guarda

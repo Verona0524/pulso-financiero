@@ -36,6 +36,7 @@ final List<EconomicEvent> officialEvents = [
       'US',
       d,
       'Decisión de tasas de la Fed (FOMC)',
+      'Fed rate decision (FOMC)',
       'federalreserve.gov',
       time: '2:00 p. m. (Washington)',
     ),
@@ -55,6 +56,7 @@ final List<EconomicEvent> officialEvents = [
       'XM',
       d,
       'Decisión de política monetaria del BCE',
+      'ECB monetary policy decision',
       'ecb.europa.eu',
       time: '2:15 p. m. (Fráncfort)',
     ),
@@ -71,6 +73,7 @@ final List<EconomicEvent> officialEvents = [
       'CO',
       d,
       'Decisión de tasa del Banco de la República',
+      'Banco de la República rate decision',
       'banrep.gov.co',
     ),
   // Banco de México
@@ -89,6 +92,7 @@ final List<EconomicEvent> officialEvents = [
       'MX',
       d,
       'Decisión de tasa de Banxico',
+      'Banxico rate decision',
       'banxico.org.mx',
       time: '1:00 p. m. (Ciudad de México)',
     ),
@@ -107,6 +111,7 @@ final List<EconomicEvent> officialEvents = [
       'BR',
       d,
       'Decisión de la tasa Selic (Copom)',
+      'Selic rate decision (Copom)',
       'bcb.gov.br',
       time: 'después de 6:30 p. m. (Brasilia)',
     ),
@@ -126,6 +131,7 @@ final List<EconomicEvent> officialEvents = [
       'CL',
       d,
       'Decisión de tasa del Banco Central de Chile',
+      'Central Bank of Chile rate decision',
       'bcentral.cl',
       time: '6:00 p. m. (Santiago)',
     ),
@@ -134,6 +140,7 @@ final List<EconomicEvent> officialEvents = [
     'PE',
     DateTime(2026, 12, 10),
     'Decisión de tasa del BCRP',
+    'BCRP rate decision',
     'bcrp.gob.pe',
     time: '7:00 p. m. (Lima)',
   ),
@@ -142,6 +149,7 @@ final List<EconomicEvent> officialEvents = [
       'PE',
       secondThursday(2027, m),
       'Decisión de tasa del BCRP',
+      'BCRP rate decision',
       'bcrp.gob.pe',
       time: '7:00 p. m. (Lima)',
       estimated: true,
@@ -180,6 +188,7 @@ final List<EconomicEvent> officialEvents = [
     'Eurostat',
     'ec.europa.eu/eurostat',
     prefix: 'Inflación final de',
+    prefixEn: 'Final inflation for',
   ),
   for (final e in {
     DateTime(2027, 1, 6): DateTime(2026, 12),
@@ -202,6 +211,7 @@ final List<EconomicEvent> officialEvents = [
       'Eurostat',
       'ec.europa.eu/eurostat',
       prefix: 'Inflación (estimación rápida) de',
+      prefixEn: 'Inflation (flash estimate) for',
       time: '11:00 a. m. (Bruselas)',
     ),
   // Colombia (DANE)
@@ -266,6 +276,7 @@ EconomicEvent _rate(
   String cc,
   DateTime d,
   String title,
+  String titleEn,
   String source, {
   String time = '',
   bool estimated = false,
@@ -274,6 +285,7 @@ EconomicEvent _rate(
   date: d,
   type: EventType.rateDecision,
   title: title,
+  titleEn: titleEn,
   source: source,
   time: time,
   estimated: estimated,
@@ -287,6 +299,7 @@ EconomicEvent _cpi(
   String agency,
   String source, {
   String prefix = 'Dato de inflación de',
+  String prefixEn = 'Inflation data for',
   String time = '',
   bool estimated = false,
 }) => EconomicEvent(
@@ -294,6 +307,8 @@ EconomicEvent _cpi(
   date: d,
   type: EventType.inflationRelease,
   title: '$prefix ${_monthNames[month.month - 1]} ${month.year} ($agency)',
+  titleEn:
+      '$prefixEn ${_monthNamesEn[month.month - 1]} ${month.year} ($agency)',
   source: source,
   time: time,
   estimated: estimated,
@@ -307,6 +322,21 @@ DateTime secondThursday(int year, int month) {
   }
   return d.add(const Duration(days: 7));
 }
+
+const _monthNamesEn = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 const _monthNames = [
   'enero',

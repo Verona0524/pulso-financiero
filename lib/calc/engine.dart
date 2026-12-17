@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../i18n.dart';
 import '../ui/format.dart';
 
 /// Motor declarativo de calculadoras.
@@ -11,25 +12,26 @@ import '../ui/format.dart';
 
 /// Categorías del catálogo, en el orden en que se muestran.
 enum Cat {
-  credito('Créditos y préstamos'),
-  vivienda('Vivienda e hipoteca'),
-  auto('Vehículo'),
-  ahorro('Ahorro e intereses'),
-  inversion('Inversión y bolsa'),
-  bonos('Bonos y renta fija'),
-  retiro('Jubilación y pensión'),
-  personal('Finanzas personales'),
-  deudas('Tarjetas y deudas'),
-  laboral('Salario y nómina'),
-  impuestos('Impuestos'),
-  negocio('Negocio y ventas'),
-  empresa('Empresas y proyectos'),
-  conversion('Tasas y conversiones'),
-  economia('Inflación y economía'),
-  cripto('Cripto y divisas');
+  credito('Créditos y préstamos', 'Loans'),
+  vivienda('Vivienda e hipoteca', 'Housing and mortgage'),
+  auto('Vehículo', 'Vehicle'),
+  ahorro('Ahorro e intereses', 'Savings and interest'),
+  inversion('Inversión y bolsa', 'Investing and stocks'),
+  bonos('Bonos y renta fija', 'Bonds and fixed income'),
+  retiro('Jubilación y pensión', 'Retirement and pension'),
+  personal('Finanzas personales', 'Personal finance'),
+  deudas('Tarjetas y deudas', 'Cards and debt'),
+  laboral('Salario y nómina', 'Salary and payroll'),
+  impuestos('Impuestos', 'Taxes'),
+  negocio('Negocio y ventas', 'Business and sales'),
+  empresa('Empresas y proyectos', 'Companies and projects'),
+  conversion('Tasas y conversiones', 'Rates and conversions'),
+  economia('Inflación y economía', 'Inflation and economy'),
+  cripto('Cripto y divisas', 'Crypto and currencies');
 
-  final String label;
-  const Cat(this.label);
+  final String _es, _en;
+  String get label => tr(_es, _en);
+  const Cat(this._es, this._en);
 }
 
 enum Kind { money, percent, number, integer, choice }

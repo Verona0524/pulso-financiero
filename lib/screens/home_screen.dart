@@ -14,6 +14,7 @@ import '../ui/motion.dart';
 import '../ui/theme.dart';
 import 'country_detail_screen.dart';
 import 'settings_screen.dart';
+import '../i18n.dart';
 
 class HomeScreen extends StatelessWidget {
   final AppState state;
@@ -47,7 +48,7 @@ class HomeScreen extends StatelessWidget {
         if (state.data[c.code]?.currentRate case final r?) (c, r.value),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
 
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final wide = MediaQuery.sizeOf(context).width >= (isDesktop ? 900 : 1000);
     Widget hero(bool expand) =>
         _DollarHero(market: market, expand: expand, onTap: () => onNavigate(1));
     Widget btc(bool expand) => _BitcoinTile(
@@ -86,7 +87,7 @@ class HomeScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Resumen de hoy · ${cap(longDate(now))}',
+                                '${tr('Resumen de hoy', 'Today\'s summary')} · ${cap(longDate(now))}',
                                 style: t.bodySmall,
                               ),
                               const SizedBox(height: 4),
@@ -95,7 +96,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         _RoundButton(
-                          tooltip: 'Actualizar',
+                          tooltip: tr('Actualizar', 'Refresh'),
                           onPressed: state.loading ? null : state.refresh,
                           child: state.loading
                               ? SizedBox(
@@ -110,7 +111,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         _RoundButton(
-                          tooltip: 'Ajustes',
+                          tooltip: tr('Ajustes', 'Settings'),
                           onPressed: () => Navigator.of(context).push(
                             SmoothRoute(
                               builder: (_) => SettingsScreen(state: state),
@@ -125,8 +126,14 @@ class HomeScreen extends StatelessWidget {
                 if (state.errors.isNotEmpty && !state.loading)
                   ErrorNote(
                     state.data.isEmpty
-                        ? 'No se pudieron descargar los datos'
-                        : 'Algunos países no se actualizaron',
+                        ? tr(
+                            'No se pudieron descargar los datos',
+                            'Couldn\'t download the data',
+                          )
+                        : tr(
+                            'Algunos países no se actualizaron',
+                            'Some countries didn\'t update',
+                          ),
                     detail: state.errors.first,
                     onRetry: state.refresh,
                   ),
@@ -187,8 +194,8 @@ class HomeScreen extends StatelessWidget {
                 // Cinta de mercados
                 enter(
                   SectionHeader(
-                    'Mercados ahora',
-                    action: 'Ver todo',
+                    tr('Mercados ahora', 'Markets now'),
+                    action: tr('Ver todo', 'See all'),
                     onAction: () => onNavigate(1),
                   ),
                 ),
@@ -235,8 +242,8 @@ class HomeScreen extends StatelessWidget {
                 // País favorito
                 enter(
                   SectionHeader(
-                    'Tu país',
-                    action: 'Todos',
+                    tr('Tu país', 'Your country'),
+                    action: tr('Todos', 'All'),
                     onAction: () => onNavigate(2),
                   ),
                 ),
@@ -253,8 +260,8 @@ class HomeScreen extends StatelessWidget {
                 if (rates.isNotEmpty) ...[
                   enter(
                     SectionHeader(
-                      'Tasas de bancos centrales',
-                      action: 'Países',
+                      tr('Tasas de bancos centrales', 'Central bank rates'),
+                      action: tr('Países', 'Countries'),
                       onAction: () => onNavigate(2),
                     ),
                   ),
@@ -270,8 +277,8 @@ class HomeScreen extends StatelessWidget {
                 if (upcoming.isNotEmpty) ...[
                   enter(
                     SectionHeader(
-                      'Próximos anuncios',
-                      action: 'Calendario',
+                      tr('Próximos anuncios', 'Upcoming announcements'),
+                      action: tr('Calendario', 'Calendar'),
                       onAction: () => onNavigate(3),
                     ),
                   ),
@@ -294,7 +301,7 @@ class HomeScreen extends StatelessWidget {
                 ],
 
                 // Últimos datos
-                enter(SectionHeader('Lo último')),
+                enter(SectionHeader(tr('Lo último', 'Latest'))),
                 if (news.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -329,8 +336,12 @@ class HomeScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Datos oficiales vía BIS, Coinbase, Yahoo Finance y datos.gov.co. '
-                    'Solo informativo, no es asesoría financiera.',
+                    tr(
+                      'Datos oficiales vía BIS, Coinbase, Yahoo Finance y datos.gov.co. '
+                          'Solo informativo, no es asesoría financiera.',
+                      'Official data from BIS, Coinbase, Yahoo Finance and datos.gov.co. '
+                          'For information only; not financial advice.',
+                    ),
                     style: t.bodySmall?.copyWith(color: p.faint),
                     textAlign: TextAlign.center,
                   ),
@@ -449,9 +460,15 @@ class _DollarHeroState extends State<_DollarHero> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('USD/COP · en pesos', style: t.bodySmall),
+                        Text(
+                          tr('USD/COP · en pesos', 'USD/COP · in pesos'),
+                          style: t.bodySmall,
+                        ),
                         const SizedBox(height: 2),
-                        Text('Dólar hoy', style: t.headlineSmall),
+                        Text(
+                          tr('Dólar hoy', 'Dollar today'),
+                          style: t.headlineSmall,
+                        ),
                       ],
                     ),
                   ),
@@ -459,7 +476,7 @@ class _DollarHeroState extends State<_DollarHero> {
                     const LiveDot(),
                     const SizedBox(width: 6),
                     Text(
-                      'En vivo',
+                      tr('En vivo', 'Live'),
                       style: t.labelMedium?.copyWith(
                         color: p.accent,
                         fontWeight: FontWeight.w600,
@@ -507,7 +524,7 @@ class _DollarHeroState extends State<_DollarHero> {
                 ],
               ),
               Text(
-                'Cambio ${range.changeLabel}',
+                '${tr('Cambio', 'Change')} ${range.changeLabel}',
                 style: t.bodySmall?.copyWith(color: p.faint),
               ),
               const SizedBox(height: 10),
@@ -639,7 +656,12 @@ class _InflationRing extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            s == null ? 'Inflación' : 'Inflación ${s.country.name}',
+            s == null
+                ? tr('Inflación', 'Inflation')
+                : tr(
+                    'Inflación ${s.country.name}',
+                    '${s.country.name} inflation',
+                  ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: t.bodySmall,
@@ -664,7 +686,7 @@ class _InflationRing extends StatelessWidget {
           if (target != null)
             Center(
               child: Text(
-                'Meta: ${fmtNum(target, dec: 0)}%',
+                '${tr('Meta', 'Target')}: ${fmtNum(target, dec: 0)}%',
                 style: t.bodySmall?.copyWith(color: p.muted),
               ),
             ),
@@ -860,7 +882,7 @@ class _FavoriteCard extends StatelessWidget {
             builder: (context, box) {
               final wide = box.maxWidth > 520;
               final a = Stat(
-                label: 'Inflación anual',
+                label: tr('Inflación anual', 'Annual inflation'),
                 value: yoy == null ? '—' : fmtPct(yoy.value),
                 trailing: yoy != null && prev != null
                     ? ChangePill(
@@ -884,8 +906,8 @@ class _FavoriteCard extends StatelessWidget {
                       )
                     : null,
                 caption: prevRate == null
-                    ? 'Sin cambios recientes'
-                    : 'vs. anterior',
+                    ? tr('Sin cambios recientes', 'No recent changes')
+                    : tr('vs. anterior', 'vs. previous'),
               );
               final chart = s.inflationYoY.length >= 2
                   ? SizedBox(
@@ -1057,7 +1079,9 @@ class _NewsRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        n.isRate ? 'TASAS' : 'INFLACIÓN',
+                        n.isRate
+                            ? tr('TASAS', 'RATES')
+                            : tr('INFLACIÓN', 'INFLATION'),
                         style: t.labelSmall?.copyWith(
                           color: n.isRate ? p.info : p.warn,
                         ),

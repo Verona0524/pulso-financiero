@@ -5,6 +5,7 @@ import '../data/countries.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'home_screen.dart';
+import '../i18n.dart';
 
 class AlertsScreen extends StatelessWidget {
   final AppState state;
@@ -30,10 +31,13 @@ class AlertsScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Alertas', style: t.headlineLarge),
+                          Text(tr('Alertas', 'Alerts'), style: t.headlineLarge),
                           const SizedBox(height: 4),
                           Text(
-                            'Datos nuevos desde tu última visita',
+                            tr(
+                              'Datos nuevos desde tu última visita',
+                              'New data since your last visit',
+                            ),
                             style: t.bodySmall,
                           ),
                         ],
@@ -42,7 +46,7 @@ class AlertsScreen extends StatelessWidget {
                     if (state.unseen.isNotEmpty)
                       TextButton(
                         onPressed: state.markAllSeen,
-                        child: const Text('Marcar leídas'),
+                        child: Text(tr('Marcar leídas', 'Mark as read')),
                       ),
                   ],
                 ),
@@ -65,11 +69,18 @@ class AlertsScreen extends StatelessWidget {
                               child: Icon(Icons.done_all_rounded, color: p.up),
                             ),
                             const SizedBox(height: 14),
-                            Text('Estás al día', style: t.titleMedium),
+                            Text(
+                              tr('Estás al día', 'You\'re all caught up'),
+                              style: t.titleMedium,
+                            ),
                             const SizedBox(height: 4),
                             Text(
-                              'Cuando salga un dato nuevo de los países que sigues, '
-                              'lo verás aquí.',
+                              tr(
+                                'Cuando salga un dato nuevo de los países que sigues, '
+                                    'lo verás aquí.',
+                                'When new data comes out for the countries you follow, '
+                                    'you\'ll see it here.',
+                              ),
                               style: t.bodySmall,
                               textAlign: TextAlign.center,
                             ),
@@ -113,7 +124,7 @@ class AlertsScreen extends StatelessWidget {
                         ),
                       ),
               ),
-              const SectionHeader('Qué quiero seguir'),
+              SectionHeader(tr('Qué quiero seguir', 'What I want to follow')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: PCard(
@@ -123,8 +134,11 @@ class AlertsScreen extends StatelessWidget {
                       _SwitchRow(
                         icon: Icons.account_balance_rounded,
                         color: p.info,
-                        title: 'Decisiones de tasas',
-                        subtitle: 'Cuando un banco central sube o baja su tasa',
+                        title: tr('Decisiones de tasas', 'Rate decisions'),
+                        subtitle: tr(
+                          'Cuando un banco central sube o baja su tasa',
+                          'When a central bank raises or cuts its rate',
+                        ),
                         value: state.alertRates,
                         onChanged: (v) => state.setAlertTypes(rates: v),
                       ),
@@ -132,8 +146,11 @@ class AlertsScreen extends StatelessWidget {
                       _SwitchRow(
                         icon: Icons.local_offer_outlined,
                         color: p.warn,
-                        title: 'Datos de inflación',
-                        subtitle: 'Cada nuevo dato mensual del IPC',
+                        title: tr('Datos de inflación', 'Inflation data'),
+                        subtitle: tr(
+                          'Cada nuevo dato mensual del IPC',
+                          'Every new monthly CPI figure',
+                        ),
                         value: state.alertInflation,
                         onChanged: (v) => state.setAlertTypes(inflation: v),
                       ),
@@ -141,7 +158,7 @@ class AlertsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SectionHeader('Países'),
+              SectionHeader(tr('Países', 'Countries')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(

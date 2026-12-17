@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/motion.dart';
 import 'plan.dart';
 import '../ui/theme.dart';
+import '../i18n.dart';
 
 /// Espacio libre al final de las listas para que la barra de navegación
 /// flotante no tape el último elemento.
@@ -124,12 +125,14 @@ class ChoiceTile extends StatelessWidget {
 class ModeCard extends StatelessWidget {
   final SplitMode mode;
   final List<int> amounts;
+  final Currency currency;
   final bool selected;
   final VoidCallback onTap;
   const ModeCard({
     super.key,
     required this.mode,
     required this.amounts,
+    this.currency = Currency.cop,
     required this.selected,
     required this.onTap,
   });
@@ -224,7 +227,7 @@ class ModeCard extends StatelessWidget {
                                 color: !balanced
                                     ? p.accent
                                     : [p.accent, p.info, p.muted][i % 3],
-                                label: _short(shown[i]),
+                                label: moneyCompact(shown[i], currency),
                               ),
                             ),
                           ),
@@ -234,10 +237,19 @@ class ModeCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     lo == top
-                        ? 'Todas de ${cop(top)}'
+                        ? tr(
+                            'Todas de ${money(top, currency)}',
+                            'All ${money(top, currency)}',
+                          )
                         : balanced
-                        ? 'Entre ${cop(lo)} y ${cop(top)} · suma exacta'
-                        : 'De ${cop(lo)} a ${cop(top)} · suma exacta',
+                        ? tr(
+                            'Entre ${money(lo, currency)} y ${money(top, currency)} · suma exacta',
+                            'Between ${money(lo, currency)} and ${money(top, currency)} · exact total',
+                          )
+                        : tr(
+                            'De ${money(lo, currency)} a ${money(top, currency)} · suma exacta',
+                            'From ${money(lo, currency)} to ${money(top, currency)} · exact total',
+                          ),
                     style: t.labelMedium,
                   ),
                 ],
@@ -248,12 +260,6 @@ class ModeCard extends StatelessWidget {
       ),
     );
   }
-
-  static String _short(int v) => v >= 1000000
-      ? '${(v / 1000000).toStringAsFixed(1).replaceAll('.', ',')} M'
-      : v >= 1000
-      ? '${(v / 1000).round()} mil'
-      : '$v';
 }
 
 class _Bar extends StatelessWidget {

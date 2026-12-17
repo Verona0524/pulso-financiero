@@ -97,7 +97,7 @@ void main() {
   testWidgets('asistente completo: 1 millón, 1 mes, semanal', (t) async {
     final s = await state(t, withPlans: false);
     await app(t, s, phone);
-    await tap(t, find.text('\$1.000.000'));
+    await tap(t, find.text('Meta de \$1.000.000'));
     await snap(t, '42_ahorro_plazo');
     await tap(t, find.text('1 mes'));
     await snap(t, '43_ahorro_frecuencia');
@@ -145,7 +145,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('3.500.000'), findsWidgets);
     await snap(t, '39_ahorro_meta_escrita');
-    await tap(t, find.text('Armar mi plan de 3,5 millones'));
+    await tap(t, find.text('Armar mi plan de \$3,5M'));
     await tap(t, find.text('6 meses'));
     await tap(t, find.text('Quincenal'));
     await tap(t, find.text('Modo balanceado'));
@@ -171,7 +171,7 @@ void main() {
     for (final w in [320.0, 390.0, 600.0, 700.0, 711.0, 760.0, 900.0, 1192.0]) {
       await app(t, s, Size(w, 1600));
       expect(t.takeException(), isNull, reason: 'inicio $w');
-      await tap(t, find.text('\$5.000.000'));
+      await tap(t, find.text('Meta de \$5.000.000'));
       expect(t.takeException(), isNull, reason: 'plazo $w');
       await tap(t, find.text('2 años'));
       expect(t.takeException(), isNull, reason: 'frecuencia $w');
@@ -183,13 +183,13 @@ void main() {
 
   testWidgets('detalle: plantilla que se llena', (t) async {
     await app(t, await state(t), const Size(390, 1300));
-    await tap(t, find.text('Meta de 5 millones').first);
+    await tap(t, find.text('Meta de \$5M').first);
     await snap(t, '47_ahorro_plantilla');
   });
 
   testWidgets('detalle: calendario', (t) async {
     await app(t, await state(t), const Size(390, 1100));
-    await tap(t, find.text('Meta de 5 millones').first);
+    await tap(t, find.text('Meta de \$5M').first);
     await t.tap(find.text('Calendario'));
     await t.pump(const Duration(milliseconds: 600));
     await snap(t, '48_ahorro_calendario');
@@ -202,7 +202,7 @@ void main() {
 
   testWidgets('claro', (t) async {
     await app(t, await state(t), const Size(390, 1300), mode: ThemeMode.light);
-    await tap(t, find.text('Meta de 5 millones').first);
+    await tap(t, find.text('Meta de \$5M').first);
     await snap(t, '50_ahorro_plantilla_claro');
   });
 }

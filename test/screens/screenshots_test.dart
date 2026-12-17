@@ -13,6 +13,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pulso_financiero/app_state.dart';
+import 'package:pulso_financiero/i18n.dart';
 import 'package:pulso_financiero/data/bis_api.dart';
 import 'package:pulso_financiero/data/official_api.dart';
 import 'package:pulso_financiero/data/market_api.dart';
@@ -341,30 +342,31 @@ Future<void> shot(
   int tab = 0,
   ThemeMode mode = ThemeMode.light,
   Future<void> Function()? then,
+  AppLang lang = AppLang.es,
 }) async {
   final (state, market) = await setup(tester);
+  await state.setLang(lang);
+  addTearDown(() => appLang = AppLang.es);
   final news = (await tester.runAsync(newsletter))!;
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    PulsoApp(state: state, market: market, news: news, themeMode: mode),
+    PulsoApp(
+      state: state,
+      market: market,
+      news: news,
+      themeMode: mode,
+      askLanguage: false,
+    ),
   );
   market.stop();
   await tester.pump(const Duration(milliseconds: 300));
   if (tab > 0) {
-    // Cada pestaña lleva una clave con su nombre (teléfono y Mac).
-    const names = [
-      'Inicio',
-      'Mercados',
-      'Países',
-      'Calendario',
-      'Calculadoras',
-      'Newsletter',
-      'Alertas',
-      'Ahorro',
-    ];
-    await tester.tap(find.byKey(ValueKey('nav-${names[tab]}')));
+    // Cada pestaña lleva una clave con su posición (teléfono y Mac).
+    // tab: 0 Inicio … 4 Calculadoras, 5 Newsletter, 6 Alertas, 7 Ahorro.
+    const order = [0, 1, 2, 3, 4, 6, 7, 5];
+    await tester.tap(find.byKey(ValueKey('nav-${order[tab]}')));
     await tester.pump(const Duration(milliseconds: 400));
   }
   if (then != null) await then();
@@ -640,4 +642,43 @@ void main() {
   );
   testWidgets('mac', (t) => shot(t, '10_mac_inicio', mac));
   testWidgets('ahorro', (t) => shot(t, '51_ahorro_en_app', phone, tab: 7));
+  // Versión en inglés.
+  testWidgets(
+    'mac ingles',
+    (t) => shot(t, '60_mac_inicio_en', mac, lang: AppLang.en),
+  );
+  testWidgets(
+    'mercados ingles',
+    (t) => shot(t, '61_mac_mercados_en', mac, tab: 1, lang: AppLang.en),
+  );
+  testWidgets(
+    'ahorro ingles',
+    (t) => shot(t, '62_mac_ahorro_en', mac, tab: 7, lang: AppLang.en),
+  );
+  testWidgets(
+    'ahorro mac',
+    (t) => shot(t, '63_mac_ahorro', mac, tab: 7),
+  );
+  testWidgets('elegir idioma', (tester) async {
+    final (state, market) = await setup(tester);
+    final news = (await tester.runAsync(newsletter))!;
+    tester.view.physicalSize = mac * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(() => appLang = AppLang.es);
+    await tester.pumpWidget(
+      PulsoApp(state: state, market: market, news: news),
+    );
+    market.stop();
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(PulsoApp),
+      matchesGoldenFile('shots/64_elegir_idioma.png'),
+    );
+    await tester.tap(find.byKey(const ValueKey('lang-en')));
+    await tester.pump(const Duration(seconds: 2));
+    expect(state.lang, AppLang.en);
+    expect(find.text('Markets'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

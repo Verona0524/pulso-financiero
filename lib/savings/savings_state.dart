@@ -17,11 +17,26 @@ class SavingsState extends ChangeNotifier {
   static const _key = 'savingsPlans';
   List<SavingsPlan> plans = [];
 
+  /// Moneda en la que el usuario ve y crea sus plantillas.
+  Currency currency = Currency.cop;
+
+  Future<void> setCurrency(Currency c) async {
+    currency = c;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString(
+      'savingsCurrency',
+      c.name,
+    );
+  }
+
   /// false si el usuario negó el permiso de notificaciones.
   bool notificationsAllowed = true;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+    final cur = prefs.getString('savingsCurrency');
+    currency =
+        Currency.values.where((c) => c.name == cur).firstOrNull ?? Currency.cop;
     final raw = prefs.getString(_key);
     if (raw != null) {
       try {
@@ -45,6 +60,7 @@ class SavingsState extends ChangeNotifier {
     required int months,
     required Frequency frequency,
     SplitMode mode = SplitMode.equal,
+    Currency? currency,
     required DateTime start,
     bool reminders = true,
     int hour = 8,
@@ -57,6 +73,7 @@ class SavingsState extends ChangeNotifier {
       months: months,
       frequency: frequency,
       mode: mode,
+      currency: currency ?? this.currency,
       start: start,
       createdAt: clock(),
       remindersOn: reminders,

@@ -6,6 +6,7 @@ import '../models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'home_screen.dart';
+import '../i18n.dart';
 
 class CountriesScreen extends StatelessWidget {
   final AppState state;
@@ -26,10 +27,13 @@ class CountriesScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Países', style: t.headlineLarge),
+                      Text(tr('Países', 'Countries'), style: t.headlineLarge),
                       const SizedBox(height: 4),
                       Text(
-                        'Inflación y tasas de los bancos centrales',
+                        tr(
+                          'Inflación y tasas de los bancos centrales',
+                          'Inflation and central bank rates',
+                        ),
                         style: t.bodySmall,
                       ),
                     ],
@@ -39,7 +43,10 @@ class CountriesScreen extends StatelessWidget {
               if (state.errors.isNotEmpty && !state.loading)
                 SliverToBoxAdapter(
                   child: ErrorNote(
-                    'Algunos datos no se actualizaron',
+                    tr(
+                      'Algunos datos no se actualizaron',
+                      'Some data didn\'t update',
+                    ),
                     detail: state.errors.first,
                     onRetry: state.refresh,
                   ),
@@ -138,7 +145,7 @@ class _CountryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Stat(
-                  label: 'Inflación',
+                  label: tr('Inflación', 'Inflation'),
                   value: yoy == null ? '—' : fmtPct(yoy.value),
                   valueStyle: t.headlineSmall,
                   trailing: yoy != null && prev != null
@@ -153,7 +160,7 @@ class _CountryCard extends StatelessWidget {
               ),
               Expanded(
                 child: Stat(
-                  label: 'Tasa',
+                  label: tr('Tasa', 'Rate'),
                   value: rate == null ? '—' : fmtPct(rate.value),
                   valueStyle: t.headlineSmall,
                   trailing: rate != null && prevRate != null

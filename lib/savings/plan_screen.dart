@@ -7,24 +7,14 @@ import '../ui/theme.dart';
 import 'plan.dart';
 import 'savings_state.dart';
 import 'widgets.dart';
+import '../i18n.dart';
 
 String _hhmm(int h, int m) {
   final h12 = h % 12 == 0 ? 12 : h % 12;
-  return '$h12:${m.toString().padLeft(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}';
+  return '$h12:${m.toString().padLeft(2, '0')} ${h < 12 ? tr('a. m.', 'a.m.') : tr('p. m.', 'p.m.')}';
 }
 
 /// "$33,4 mil", "$1,2 M": montos cortos para las casillas de la plantilla.
-String shortCop(int v) {
-  if (v >= 1000000) {
-    final m = v / 1000000;
-    return '\$${fmtNum(m, dec: m == m.roundToDouble() ? 0 : 2)} M';
-  }
-  if (v >= 1000) {
-    final k = v / 1000;
-    return '\$${fmtNum(k, dec: k == k.roundToDouble() ? 0 : 1)} mil';
-  }
-  return cop(v);
-}
 
 /// Detalle de una plantilla: progreso, próxima cuota, alarma y la plantilla
 /// de casillas que se van llenando (o el calendario por meses).
@@ -50,19 +40,23 @@ class _PlanScreenState extends State<PlanScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('¿Eliminar plantilla?'),
+        title: Text(tr('¿Eliminar plantilla?', 'Delete template?')),
         content: Text(
-          'Se borrará tu ${plan.title.toLowerCase()} con sus casillas '
-          'marcadas y sus alarmas.',
+          tr(
+            'Se borrará tu ${plan.title.toLowerCase()} con sus casillas '
+                'marcadas y sus alarmas.',
+            'Your ${plan.title.toLowerCase()} will be deleted with its checked '
+                'boxes and alarms.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Eliminar'),
+            child: Text(tr('Eliminar', 'Delete')),
           ),
         ],
       ),
@@ -107,8 +101,12 @@ class _PlanScreenState extends State<PlanScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '¡Plantilla creada! Marca cada casilla cuando hagas tu '
-                    'aporte.',
+                    tr(
+                      '¡Plantilla creada! Marca cada casilla cuando hagas tu '
+                          'aporte.',
+                      'Template created! Check each box when you make your '
+                          'deposit.',
+                    ),
                     style: t.bodyMedium,
                   ),
                 ),
@@ -155,19 +153,29 @@ class _PlanScreenState extends State<PlanScreen> {
                       style: t.headlineMedium,
                     ),
                   ),
-                  Text('de ${cop(plan.goal)}', style: t.bodySmall),
+                  Text(
+                    tr(
+                      'de ${moneyShort(plan.goal, plan.currency)}',
+                      'of ${moneyShort(plan.goal, plan.currency)}',
+                    ),
+                    style: t.bodySmall,
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     plan.done
-                        ? '¡Cumpliste tu meta!'
-                        : 'Te faltan ${cop(plan.goal - plan.saved)} · '
-                              '${plan.count - plan.paid.length} cuotas',
+                        ? tr('¡Cumpliste tu meta!', 'You reached your goal!')
+                        : tr(
+                            'Te faltan ${money(plan.goal - plan.saved, plan.currency)} · '
+                                '${plan.count - plan.paid.length} cuotas',
+                            '${money(plan.goal - plan.saved, plan.currency)} to go · '
+                                '${plan.count - plan.paid.length} installments',
+                          ),
                     style: t.bodySmall?.copyWith(color: p.text),
                   ),
                   Text(
                     '${plan.frequency.label} · ${termLabel(plan.months)} · '
-                    '${plan.mode == SplitMode.balanced ? 'balanceado · ' : ''}'
-                    'hasta ${plan.endDate.day} ${monthShort(plan.endDate)} '
+                    '${plan.mode == SplitMode.balanced ? tr('balanceado · ', 'balanced · ') : ''}'
+                    '${tr('hasta', 'until')} ${plan.endDate.day} ${monthShort(plan.endDate)} '
                     '${plan.endDate.year}',
                     style: t.bodySmall,
                   ),
@@ -205,17 +213,29 @@ class _PlanScreenState extends State<PlanScreen> {
                   children: [
                     Text(
                       late.isEmpty
-                          ? 'Próxima cuota · ${relativeDays(next.date, now)}'
+                          ? tr(
+                              'Próxima cuota · ${relativeDays(next.date, now)}',
+                              'Next installment · ${relativeDays(next.date, now)}',
+                            )
                           : late.length == 1
-                          ? 'Tienes 1 cuota atrasada'
-                          : 'Tienes ${late.length} cuotas atrasadas',
+                          ? tr(
+                              'Tienes 1 cuota atrasada',
+                              'You have 1 late installment',
+                            )
+                          : tr(
+                              'Tienes ${late.length} cuotas atrasadas',
+                              'You have ${late.length} late installments',
+                            ),
                       style: t.labelMedium?.copyWith(
                         color: late.isEmpty ? p.muted : p.warn,
                       ),
                     ),
-                    Text(cop(next.amount), style: t.titleLarge),
                     Text(
-                      'Cuota ${next.index + 1} · '
+                      money(next.amount, plan.currency),
+                      style: t.titleLarge,
+                    ),
+                    Text(
+                      '${tr('Cuota', 'Installment')} ${next.index + 1} · '
                       '${cap(longDate(next.date))}',
                       style: t.bodySmall,
                     ),
@@ -224,7 +244,7 @@ class _PlanScreenState extends State<PlanScreen> {
               ),
               FilledButton.tonal(
                 onPressed: () => s.toggle(plan, next.index),
-                child: const Text('Hecha'),
+                child: Text(tr('Hecha', 'Done')),
               ),
             ],
           ),
@@ -242,12 +262,19 @@ class _PlanScreenState extends State<PlanScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Alarma automática', style: t.titleSmall),
+                      Text(
+                        tr('Alarma automática', 'Automatic alarm'),
+                        style: t.titleSmall,
+                      ),
                       Text(
                         plan.remindersOn
-                            ? 'El día de cada cuota a las '
-                                  '${_hhmm(plan.hour, plan.minute)}'
-                            : 'Apagada',
+                            ? tr(
+                                'El día de cada cuota a las '
+                                    '${_hhmm(plan.hour, plan.minute)}',
+                                'On each installment day at '
+                                    '${_hhmm(plan.hour, plan.minute)}',
+                              )
+                            : tr('Apagada', 'Off'),
                         style: t.bodySmall,
                       ),
                     ],
@@ -271,7 +298,7 @@ class _PlanScreenState extends State<PlanScreen> {
                         );
                       }
                     },
-                    child: const Text('Cambiar hora'),
+                    child: Text(tr('Cambiar hora', 'Change time')),
                   ),
                 Switch(
                   value: plan.remindersOn,
@@ -283,9 +310,13 @@ class _PlanScreenState extends State<PlanScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 4, 8, 8),
                 child: Text(
-                  'Las notificaciones están desactivadas para Pulso '
-                  'Financiero. Actívalas en los ajustes del teléfono para '
-                  'recibir las alarmas.',
+                  tr(
+                    'Las notificaciones están desactivadas para Pulso '
+                        'Financiero. Actívalas en los ajustes del teléfono para '
+                        'recibir las alarmas.',
+                    'Notifications are off for Pulso Financiero. Turn them on '
+                        'in your device settings to get the alarms.',
+                  ),
                   style: t.bodySmall?.copyWith(color: p.warn),
                 ),
               ),
@@ -304,7 +335,10 @@ class _PlanScreenState extends State<PlanScreen> {
           SizedBox(
             width: 210,
             child: Segmented(
-              labels: const ['Plantilla', 'Calendario'],
+              labels: [
+                tr('Plantilla', 'Template'),
+                tr('Calendario', 'Calendar'),
+              ],
               index: view,
               onChanged: (i) => setState(() => view = i),
             ),
@@ -362,7 +396,7 @@ class _PlanScreenState extends State<PlanScreen> {
         title: Text(plan.title),
         actions: [
           IconButton(
-            tooltip: 'Eliminar plantilla',
+            tooltip: tr('Eliminar plantilla', 'Delete template'),
             icon: const Icon(Icons.delete_outline_rounded),
             onPressed: () => _delete(plan),
           ),
@@ -386,8 +420,12 @@ class _PlanScreenState extends State<PlanScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 48),
                   child: Text(
-                    'Toca una casilla para marcarla como hecha; tócala otra '
-                    'vez para desmarcarla.',
+                    tr(
+                      'Toca una casilla para marcarla como hecha; tócala otra '
+                          'vez para desmarcarla.',
+                      'Tap a box to mark it done; tap it again to '
+                          'uncheck it.',
+                    ),
                     textAlign: TextAlign.center,
                     style: t.bodySmall?.copyWith(color: p.faint),
                   ),
@@ -428,8 +466,10 @@ class _Box extends StatelessWidget {
     return Semantics(
       button: true,
       checked: paid,
-      label:
-          'Cuota ${inst.index + 1}, ${cop(inst.amount)}, ${longDate(inst.date)}',
+      label: tr(
+        'Cuota ${inst.index + 1}, ${money(inst.amount, inst.currency)}, ${longDate(inst.date)}',
+        'Installment ${inst.index + 1}, ${money(inst.amount, inst.currency)}, ${longDate(inst.date)}',
+      ),
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
@@ -475,7 +515,7 @@ class _Box extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  shortCop(inst.amount),
+                  moneyCompact(inst.amount, inst.currency),
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13,
@@ -525,7 +565,10 @@ class _MonthHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(cap(monthYear(month)), style: t.titleMedium)),
-          Text('$done/${items.length} · ${cop(total)}', style: t.labelMedium),
+          Text(
+            '$done/${items.length} · ${moneyShort(total, plan.currency)}',
+            style: t.labelMedium,
+          ),
         ],
       ),
     );
@@ -549,11 +592,11 @@ class _Row extends StatelessWidget {
     final p = context.pal;
     final t = Theme.of(context).textTheme;
     final (tag, tagColor) = paid
-        ? ('Hecha', p.accent)
+        ? (tr(tr('Hecha', 'Done'), 'Done'), p.accent)
         : isToday
-        ? ('Hoy', p.info)
+        ? (tr('Hoy', 'Today'), p.info)
         : overdue
-        ? ('Atrasada', p.warn)
+        ? (tr('Atrasada', 'Late'), p.warn)
         : (null, p.muted);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -576,7 +619,13 @@ class _Row extends StatelessWidget {
                       color: paid ? p.muted : p.text,
                     ),
                   ),
-                  Text('Cuota ${inst.index + 1}', style: t.bodySmall),
+                  Text(
+                    tr(
+                      'Cuota ${inst.index + 1}',
+                      'Installment ${inst.index + 1}',
+                    ),
+                    style: t.bodySmall,
+                  ),
                 ],
               ),
             ),
@@ -598,7 +647,7 @@ class _Row extends StatelessWidget {
                   ),
                 ),
               ),
-            Text(cop(inst.amount), style: t.titleSmall),
+            Text(money(inst.amount, inst.currency), style: t.titleSmall),
           ],
         ),
       ),

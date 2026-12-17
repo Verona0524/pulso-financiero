@@ -10,8 +10,10 @@ import 'screens/calculators_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/countries_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/language_screen.dart';
 import 'screens/markets_screen.dart';
 import 'screens/newsletter_screen.dart';
+import 'i18n.dart';
 import 'ui/motion.dart';
 import 'ui/theme.dart';
 
@@ -28,25 +30,36 @@ class PulsoApp extends StatelessWidget {
   final MarketState market;
   final NewsletterState news;
   final ThemeMode themeMode;
+
+  /// Pide elegir idioma la primera vez (las pruebas lo apagan).
+  final bool askLanguage;
   const PulsoApp({
     super.key,
     required this.state,
     required this.market,
     required this.news,
     this.themeMode = ThemeMode.light,
+    this.askLanguage = true,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: state,
+      // Al cambiar de idioma se reconstruye toda la app (clave por idioma).
       builder: (context, _) => MaterialApp(
+        key: ValueKey(appLang),
         title: 'Pulso Financiero',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: state.themeMode ?? themeMode,
-        home: Shell(state: state, market: market, news: news),
+        locale: Locale(appLang.code),
+        supportedLocales: const [Locale('es'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: askLanguage && state.lang == null
+            ? LanguageScreen(state: state)
+            : Shell(state: state, market: market, news: news),
       ),
     );
   }
@@ -113,20 +126,40 @@ class _ShellState extends State<Shell> {
           AlertsScreen(state: s),
         ];
         final badge = s.unseen.length;
-        const List<NavDest> dests = [
+        final List<NavDest> dests = [
           (
-            'Inicio',
+            tr('Inicio', 'Home'),
             Icons.space_dashboard_outlined,
             Icons.space_dashboard_rounded,
           ),
-          ('Mercados', Icons.show_chart_rounded, Icons.show_chart_rounded),
-          ('Países', Icons.public_outlined, Icons.public_rounded),
-          ('Calendario', Icons.event_outlined, Icons.event_rounded),
-          ('Calculadoras', Icons.calculate_outlined, Icons.calculate_rounded),
-          ('Ahorro', Icons.savings_outlined, Icons.savings_rounded),
+          (
+            tr('Mercados', 'Markets'),
+            Icons.show_chart_rounded,
+            Icons.show_chart_rounded,
+          ),
+          (
+            tr('Países', 'Countries'),
+            Icons.public_outlined,
+            Icons.public_rounded,
+          ),
+          (
+            tr('Calendario', 'Calendar'),
+            Icons.event_outlined,
+            Icons.event_rounded,
+          ),
+          (
+            tr('Calculadoras', 'Calculators'),
+            Icons.calculate_outlined,
+            Icons.calculate_rounded,
+          ),
+          (
+            tr('Ahorro', 'Savings'),
+            Icons.savings_outlined,
+            Icons.savings_rounded,
+          ),
           ('Newsletter', Icons.newspaper_outlined, Icons.newspaper_rounded),
           (
-            'Alertas',
+            tr('Alertas', 'Alerts'),
             Icons.notifications_none_rounded,
             Icons.notifications_rounded,
           ),
@@ -141,7 +174,9 @@ class _ShellState extends State<Shell> {
         );
 
         // Pantallas anchas (Mac, iPad): barra lateral.
-        if (MediaQuery.sizeOf(context).width >= 800) {
+        // Mac (y otros escritorios): siempre pestañas arriba. Tablets anchas
+        // también las usan.
+        if (isDesktop || MediaQuery.sizeOf(context).width >= 800) {
           return Scaffold(
             body: Column(
               children: [
@@ -164,7 +199,7 @@ class _ShellState extends State<Shell> {
             dests: dests,
             index: index,
             onTap: go,
-            decorate: (i, child) => dests[i].$1 == 'Alertas' && badge > 0
+            decorate: (i, child) => dests[i].$2 == kAlertsIcon && badge > 0
                 ? Badge(
                     backgroundColor: p.down,
                     label: Text('$badge'),
