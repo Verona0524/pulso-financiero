@@ -266,6 +266,7 @@ http.Client fakeMarkets() => MockClient((req) async {
               'meta': {
                 'regularMarketPrice': base.$1 + w * 0.08,
                 'previousClose': pc,
+                'currency': 'USD',
               },
               'timestamp': [
                 for (var i = 0; i < 78; i++)
@@ -293,6 +294,85 @@ http.Client fakeMarkets() => MockClient((req) async {
             },
           ],
         },
+      }),
+      200,
+    );
+  }
+  if (u.contains('fundamentals-timeseries')) {
+    Map<String, Object> fig(String type, Map<String, num> v) => {
+      type: [
+        for (final e in v.entries)
+          {
+            'asOfDate': e.key,
+            'currencyCode': 'USD',
+            'reportedValue': {'raw': e.value},
+          },
+      ],
+    };
+    return http.Response(
+      jsonEncode({
+        'timeseries': {
+          'result': [
+            fig('trailingOperatingRevenue', {'2026-09-30': 478834e6}),
+            fig('trailingNetIncome', {'2026-09-30': 132175e6}),
+            fig('quarterlyNetIncome', {
+              '2025-09-30': 27466e6,
+              '2026-09-30': 30711e6,
+            }),
+            fig('quarterlyPeRatio', {'2026-09-30': 38.19}),
+            fig('quarterlyPbRatio', {'2026-09-30': 32}),
+            fig('quarterlyStockholdersEquity', {'2026-09-30': 112093e6}),
+            fig('quarterlyOrdinarySharesNumber', {'2026-09-30': 14532259e3}),
+          ],
+        },
+      }),
+      200,
+    );
+  }
+  if (req.url.queryParameters['events'] == 'div') {
+    return http.Response(
+      jsonEncode({
+        'chart': {
+          'result': [
+            {
+              'events': {
+                'dividends': {
+                  for (final (m, a) in [
+                    (2, .26),
+                    (5, .27),
+                    (8, .27),
+                    (11, .27),
+                  ])
+                    '$m': {
+                      'date':
+                          DateTime.utc(2026, m, 10).millisecondsSinceEpoch ~/
+                          1000,
+                      'amount': a,
+                    },
+                },
+              },
+            },
+          ],
+        },
+      }),
+      200,
+    );
+  }
+  if (u.contains('/v1/finance/search') && u.contains('q=AAPL')) {
+    Map<String, Object> story(String t, int day) => {
+      'title': t,
+      'publisher': 'Agencia de ejemplo',
+      'link': 'https://example.com/$day',
+      'providerPublishTime':
+          DateTime.utc(2026, 12, day, 15).millisecondsSinceEpoch ~/ 1000,
+      'relatedTickers': ['AAPL'],
+    };
+    return http.Response(
+      jsonEncode({
+        'news': [
+          story('Titular de ejemplo sobre la empresa y sus resultados', 14),
+          story('Otro titular de ejemplo', 11),
+        ],
       }),
       200,
     );
@@ -467,6 +547,25 @@ void main() {
         await t.pump(const Duration(milliseconds: 300));
         await t.tap(find.text('AAPL').last);
         await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'accion empresa',
+    (t) => shot(
+      t,
+      '35_accion_empresa',
+      const Size(390, 2350),
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('AAPL').last);
         await t.pump(const Duration(milliseconds: 500));
         await t.runAsync(
           () => Future.delayed(const Duration(milliseconds: 50)),

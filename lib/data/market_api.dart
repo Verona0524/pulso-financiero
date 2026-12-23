@@ -153,6 +153,23 @@ class MarketApi {
   static const yahoo = 'Yahoo Finance';
   static const coinbase = 'Coinbase';
 
+  /// Consulta sin clave a Yahoo Finance.
+  Future<Map<String, dynamic>> yahooJson(
+    String path,
+    Map<String, String> params,
+  ) async {
+    final res = await _client
+        .get(
+          Uri.https('query1.finance.yahoo.com', path, params),
+          headers: {'User-Agent': 'Mozilla/5.0'},
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) {
+      throw MarketException('Yahoo Finance respondió ${res.statusCode}');
+    }
+    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+  }
+
   /// Cotización de una acción, sin clave (Yahoo Finance).
   /// Precio actual, cierre anterior y variación del día.
   Future<Quote> stock(String symbol) async {
