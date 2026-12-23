@@ -40,7 +40,7 @@ Los porcentajes van en puntos porcentuales (`-6.8` = −6,8 %).
 | `valoracion.tasa_descuento_pct` | número | |
 | `valoracion.escenarios[]` | `{nombre: "pesimista"/"base"/"optimista", valor, supuestos}` | `valor` = valor por acción. |
 | `crecimiento_implicito_pct` | número | Resultado del cálculo al revés. |
-| `historia[]` | `{anio, ingresos, utilidad, caja_libre, capex, deuda, recompras}` | 7 años, en millones. Gráfica de ingresos y caja libre. |
+| `historia[]` | `{anio, ingresos, utilidad_operativa, utilidad_neta, caja_libre, capex, deuda, recompras}` | 7 años, en millones. Gráfica de ingresos y caja libre, y tabla con la utilidad operativa y la neta. `utilidad` (ediciones anteriores) se lee como utilidad **operativa**, nunca como neta. |
 | `precios_52s[]` | `{fecha: "AAAA-MM-DD", cierre}` | Cierres semanales o diarios. Gráfica de 52 semanas. |
 
 ## Cómo generarlo en `newsletter.ts` (propuesta)
@@ -90,7 +90,7 @@ function edicionJson(fecha: string, aprobada: boolean, analisis: any, textos: an
       calculo_al_reves: textos.empresas[k].calculoAlReves,
       crecimiento_implicito_pct: e.crecimientoImplicito,
       cifras_a_vigilar: textos.empresas[k].cifrasAVigilar,
-      historia: e.historia, // [{anio, ingresos, utilidad, caja_libre, capex, deuda, recompras}]
+      historia: e.historia, // [{anio, ingresos, utilidad_operativa, utilidad_neta, caja_libre, capex, deuda, recompras}]
       precios_52s: e.precios52s.map((p: any) => ({ fecha: p.date.slice(0, 10), cierre: p.close })),
     })),
     leccion: { titulo: textos.leccion.titulo, texto: textos.leccion.texto },

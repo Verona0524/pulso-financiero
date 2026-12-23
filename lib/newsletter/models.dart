@@ -151,11 +151,19 @@ class Escenario {
 /// Un año de historia financiera (cifras en millones de la moneda).
 class AnioFinanciero {
   final int anio;
-  final double? ingresos, utilidad, cajaLibre, capex, deuda, recompras;
+  final double? ingresos, cajaLibre, capex, deuda, recompras;
+
+  /// Lo que deja el negocio antes de intereses e impuestos. En las ediciones
+  /// anteriores venía como `utilidad`.
+  final double? utilidadOperativa;
+
+  /// Lo que queda después de intereses e impuestos.
+  final double? utilidadNeta;
   const AnioFinanciero(
     this.anio, {
     this.ingresos,
-    this.utilidad,
+    this.utilidadOperativa,
+    this.utilidadNeta,
     this.cajaLibre,
     this.capex,
     this.deuda,
@@ -165,7 +173,8 @@ class AnioFinanciero {
   factory AnioFinanciero.fromJson(Map<String, dynamic> j) => AnioFinanciero(
     (_d(j['anio']) ?? 0).toInt(),
     ingresos: _d(j['ingresos']),
-    utilidad: _d(j['utilidad']),
+    utilidadOperativa: _d(j['utilidad_operativa']) ?? _d(j['utilidad']),
+    utilidadNeta: _d(j['utilidad_neta']),
     cajaLibre: _d(j['caja_libre']),
     capex: _d(j['capex']),
     deuda: _d(j['deuda']),
@@ -175,7 +184,8 @@ class AnioFinanciero {
   Map<String, dynamic> toJson() => {
     'anio': anio,
     'ingresos': ?ingresos,
-    'utilidad': ?utilidad,
+    'utilidad_operativa': ?utilidadOperativa,
+    'utilidad_neta': ?utilidadNeta,
     'caja_libre': ?cajaLibre,
     'capex': ?capex,
     'deuda': ?deuda,
