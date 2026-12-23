@@ -49,12 +49,21 @@ Observation? valueAt(List<Observation> data, int year, int month) {
 }
 
 /// Inflación acumulada en el año hasta [uptoMonth] (incluido), componiendo las
-/// variaciones mensuales. Devuelve null si falta algún mes.
-double? yearToDate(List<Observation> mom, int year, int uptoMonth) {
+/// variaciones mensuales. Devuelve null si falta algún mes, salvo que [covered]
+/// diga que la variación del mes siguiente ya lo incluye.
+double? yearToDate(
+  List<Observation> mom,
+  int year,
+  int uptoMonth, {
+  bool Function(int month)? covered,
+}) {
   var f = 1.0;
   for (var m = 1; m <= uptoMonth; m++) {
     final o = valueAt(mom, year, m);
-    if (o == null) return null;
+    if (o == null) {
+      if (m < uptoMonth && (covered?.call(m) ?? false)) continue;
+      return null;
+    }
     f *= 1 + o.value / 100;
   }
   return (f - 1) * 100;

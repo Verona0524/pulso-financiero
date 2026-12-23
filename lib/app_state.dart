@@ -121,7 +121,8 @@ class AppState extends ChangeNotifier {
           if (mom != null && sameMonth(mom.date, yoy.date))
             '${tr('Mensual', 'Monthly')}: ${fmtPct(mom.value)}',
           if (prev != null)
-            '${tr('Mes anterior', 'Previous month')}: ${fmtPct(prev.value)}',
+            // Si el mes anterior no se publicó, dice de qué mes es el dato.
+            '${sameMonth(prev.date, DateTime(yoy.date.year, yoy.date.month - 1)) ? tr('Mes anterior', 'Previous month') : monthName(prev.date)}: ${fmtPct(prev.value)}',
         ];
         items.add(
           NewsItem(
