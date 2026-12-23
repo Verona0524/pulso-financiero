@@ -8,6 +8,7 @@ import '../data/countries.dart';
 import '../data/market_api.dart';
 import '../market_state.dart';
 import '../models.dart';
+import '../ui/dollar_source.dart';
 import '../ui/format.dart';
 import '../ui/kit.dart';
 import '../ui/motion.dart';
@@ -542,6 +543,8 @@ class _DollarHeroState extends State<_DollarHero> {
                   ),
                 ],
               ),
+              const SizedBox(height: 2),
+              DollarSource(m),
               const SizedBox(height: 10),
               () {
                 final chart = (series?.length ?? 0) >= 2

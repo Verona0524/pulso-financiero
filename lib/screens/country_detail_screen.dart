@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/calendar_data.dart';
+import '../data/data_gaps.dart';
 import '../data/latest_releases.dart';
 import '../data/periods.dart';
 import '../models.dart';
@@ -257,6 +258,7 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
               data: data,
               step: chart == 2,
               bars: chart == 1,
+              country: s.country.code,
             ),
           ),
           const SizedBox(height: 4),
@@ -266,6 +268,8 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                 : tr('Todo el historial disponible', 'All available history'),
             style: t.bodySmall,
           ),
+          if (chart != 2)
+            for (final n in gapNotesIn(s.country.code, data)) _GapNote(n),
         ],
       ),
     );
@@ -280,7 +284,8 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
       for (var i = 1; i <= 12; i++)
         if (!DateTime(yy, i).isAfter(DateTime(now.year, now.month)) &&
             (valueAt(s.inflationYoY, yy, i) != null ||
-                valueAt(s.inflationMoM, yy, i) != null))
+                valueAt(s.inflationMoM, yy, i) != null ||
+                isUnpublished(s.country.code, yy, i)))
           i,
     ];
     final years = [
@@ -437,7 +442,12 @@ class _MonthView extends StatelessWidget {
     final label = monthName(DateTime(year, month));
     final mom = valueAt(s.inflationMoM, year, month)?.value;
     final yoy = valueAt(s.inflationYoY, year, month)?.value;
-    var ytd = yearToDate(s.inflationMoM, year, month);
+    var ytd = yearToDate(
+      s.inflationMoM,
+      year,
+      month,
+      covered: (m) => isUnpublished(s.country.code, year, m),
+    );
     final r = latestReleaseFor(s.country.code);
     if (r != null &&
         r.ytd != null &&
@@ -512,6 +522,7 @@ class _MonthView extends StatelessWidget {
             ),
           ],
         ),
+        if (gapNote(s.country.code, year, month) case final n?) _GapNote(n),
         const SizedBox(height: 12),
         Divider(color: p.border, height: 1),
         const SizedBox(height: 12),
@@ -557,7 +568,12 @@ class _YearView extends StatelessWidget {
     final p = context.pal;
     final s = snapshot;
     final full = lastMonth == 12;
-    var ytd = yearToDate(s.inflationMoM, year, lastMonth);
+    var ytd = yearToDate(
+      s.inflationMoM,
+      year,
+      lastMonth,
+      covered: (m) => isUnpublished(s.country.code, year, m),
+    );
     final r = latestReleaseFor(s.country.code);
     if (r != null &&
         r.ytd != null &&
@@ -626,12 +642,22 @@ class _YearView extends StatelessWidget {
               for (final m in months)
                 _Row(
                   _monthAbbr[m - 1],
-                  _pct(valueAt(s.inflationMoM, year, m)?.value),
-                  _pct(valueAt(s.inflationYoY, year, m)?.value),
+                  _pct(
+                    valueAt(s.inflationMoM, year, m)?.value,
+                    unpublished: isUnpublished(s.country.code, year, m),
+                    mark: spansTwoMonths(s.country.code, year, m),
+                  ),
+                  _pct(
+                    valueAt(s.inflationYoY, year, m)?.value,
+                    unpublished: lacksAnnual(s.country.code, year, m),
+                  ),
                 ),
             ],
           ),
         ),
+        for (final m in months)
+          if (gapNote(s.country.code, year, m) case final n?)
+            _GapNote(spansTwoMonths(s.country.code, year, m) ? '* $n' : n),
         const SizedBox(height: 16),
         Divider(color: p.border, height: 1),
         const SizedBox(height: 14),
@@ -724,7 +750,30 @@ class _YearView extends StatelessWidget {
     );
   }
 
-  static String _pct(double? v) => v == null ? '—' : fmtPct(v);
+  static String _pct(double? v, {bool unpublished = false, bool mark = false}) {
+    if (v != null) return '${fmtPct(v)}${mark ? '*' : ''}';
+    return unpublished ? tr('No publicado', 'Not published') : '—';
+  }
+}
+
+/// Aviso de por qué falta un dato que la entidad oficial no publicó.
+class _GapNote extends StatelessWidget {
+  final String text;
+  const _GapNote(this.text);
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline_rounded, size: 16, color: context.pal.muted),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Row extends StatelessWidget {
@@ -940,12 +989,18 @@ class _HistoryChart extends StatelessWidget {
   final List<Observation> data;
   final bool step;
   final bool bars;
+  final String country;
   const _HistoryChart({
     super.key,
     required this.data,
     this.step = false,
     this.bars = false,
+    required this.country,
   });
+
+  String _barLabel(DateTime d) => spansTwoMonths(country, d.year, d.month)
+      ? '${cap(monthShort(DateTime(d.year, d.month - 2)))}–${monthName(d)}'
+      : monthName(d);
 
   @override
   Widget build(BuildContext context) {
@@ -1026,7 +1081,7 @@ class _HistoryChart extends StatelessWidget {
             touchTooltipData: BarTouchTooltipData(
               getTooltipColor: (_) => p.surface2,
               getTooltipItem: (g, _, r, _) => BarTooltipItem(
-                '${monthName(data[g.x].date)}\n${fmtPct(r.toY)}',
+                '${_barLabel(data[g.x].date)}\n${fmtPct(r.toY)}',
                 t.labelMedium!.copyWith(color: p.text),
               ),
             ),
