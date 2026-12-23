@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'analytics/analytics.dart';
 import 'app_state.dart';
+import 'dollar/dollar_screen.dart';
+import 'dollar/dollar_state.dart';
 import 'market_state.dart';
 import 'newsletter/newsletter_state.dart';
 import 'savings/savings_screen.dart';
@@ -19,6 +21,7 @@ import 'screens/newsletter_screen.dart';
 import 'i18n.dart';
 import 'ui/motion.dart';
 import 'ui/theme.dart';
+import 'version.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,13 +30,25 @@ void main() {
   final state = AppState()..init();
   final market = MarketState()..init();
   final news = NewsletterState()..init();
-  runApp(PulsoApp(state: state, market: market, news: news));
+  runApp(
+    PulsoApp(
+      state: state,
+      market: market,
+      news: news,
+      // Solo la versión personal lleva el apartado Dólar (ver version.dart).
+      dollar: kPersonal ? (DollarState()..init()) : null,
+    ),
+  );
 }
 
 class PulsoApp extends StatelessWidget {
   final AppState state;
   final MarketState market;
   final NewsletterState news;
+
+  /// Lecturas del agente del dólar. `null` en la versión pública: sin esto
+  /// no hay apartado Dólar.
+  final DollarState? dollar;
   final ThemeMode themeMode;
 
   /// Pide elegir idioma la primera vez (las pruebas lo apagan).
@@ -43,6 +58,7 @@ class PulsoApp extends StatelessWidget {
     required this.state,
     required this.market,
     required this.news,
+    this.dollar,
     this.themeMode = ThemeMode.light,
     this.askLanguage = true,
   });
@@ -64,7 +80,7 @@ class PulsoApp extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: askLanguage && state.lang == null
             ? LanguageScreen(state: state)
-            : Shell(state: state, market: market, news: news),
+            : Shell(state: state, market: market, news: news, dollar: dollar),
       ),
     );
   }
@@ -74,11 +90,13 @@ class Shell extends StatefulWidget {
   final AppState state;
   final MarketState market;
   final NewsletterState news;
+  final DollarState? dollar;
   const Shell({
     super.key,
     required this.state,
     required this.market,
     required this.news,
+    this.dollar,
   });
   @override
   State<Shell> createState() => _ShellState();
@@ -95,7 +113,10 @@ class _ShellState extends State<Shell> {
     widget.market.start();
     _life = AppLifecycleListener(
       onShow: widget.market.start,
-      onResume: widget.market.start,
+      onResume: () {
+        widget.market.start();
+        widget.dollar?.refreshIfStale();
+      },
       onHide: widget.market.stop,
       onPause: widget.market.stop,
     );
@@ -123,8 +144,14 @@ class _ShellState extends State<Shell> {
       builder: (context, _) {
         final s = widget.state;
         final p = context.pal;
+        final dollar = widget.dollar;
         final pages = [
-          HomeScreen(state: s, market: widget.market, onNavigate: go),
+          HomeScreen(
+            state: s,
+            market: widget.market,
+            onNavigate: go,
+            dollarTab: dollar == null ? 1 : 8,
+          ),
           MarketsScreen(market: widget.market),
           CountriesScreen(state: s),
           CalendarScreen(state: s),
@@ -132,6 +159,9 @@ class _ShellState extends State<Shell> {
           const SavingsScreen(),
           NewsletterScreen(news: widget.news),
           AlertsScreen(state: s),
+          // Versión personal: va de última para no mover las demás.
+          if (dollar != null)
+            DollarScreen(dollar: dollar, market: widget.market),
         ];
         final badge = s.unseen.length;
         final List<NavDest> dests = [
@@ -171,6 +201,12 @@ class _ShellState extends State<Shell> {
             Icons.notifications_none_rounded,
             Icons.notifications_rounded,
           ),
+          if (dollar != null)
+            (
+              tr('Dólar', 'Dollar'),
+              Icons.attach_money_rounded,
+              Icons.attach_money_rounded,
+            ),
         ];
         final body = AnimatedSwitcher(
           duration: reduceMotion(context)

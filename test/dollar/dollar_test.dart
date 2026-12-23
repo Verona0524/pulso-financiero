@@ -1,0 +1,176 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pulso_financiero/analytics/analytics.dart';
+import 'package:pulso_financiero/app_state.dart';
+import 'package:pulso_financiero/data/bis_api.dart';
+import 'package:pulso_financiero/data/market_api.dart';
+import 'package:pulso_financiero/data/official_api.dart';
+import 'package:pulso_financiero/data/repository.dart';
+import 'package:pulso_financiero/dollar/dollar_state.dart';
+import 'package:pulso_financiero/dollar/models.dart';
+import 'package:pulso_financiero/main.dart';
+import 'package:pulso_financiero/market_state.dart';
+import 'package:pulso_financiero/newsletter/newsletter_state.dart';
+import 'package:pulso_financiero/version.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../screens/screenshots_test.dart' as shots;
+import 'ejemplo.dart';
+
+http.Client offline() => MockClient((_) async => http.Response('', 503));
+
+Future<void> abrirApp(
+  WidgetTester t, {
+  DollarState? dollar,
+  Size size = const Size(390, 844),
+  MarketState? market,
+}) async {
+  final m = market ?? MarketState(api: MarketApi(offline()));
+  t.view.physicalSize = size * 2;
+  t.view.devicePixelRatio = 2;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    PulsoApp(
+      state: AppState(
+        DataRepository(BisApi(offline()), OfficialApi(offline())),
+      ),
+      market: m,
+      news: NewsletterState(client: offline()),
+      dollar: dollar,
+      askLanguage: false,
+    ),
+  );
+  m.stop();
+  await t.pump(const Duration(seconds: 1));
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  final ahora = DateTime.utc(2026, 12, 20);
+
+  test('por defecto se compila la versión pública', () {
+    expect(kPersonal, isFalse);
+  });
+
+  testWidgets('la versión pública no tiene el apartado Dólar', (t) async {
+    for (final size in const [Size(390, 844), Size(1280, 820)]) {
+      await abrirApp(t, size: size);
+      expect(find.byKey(const ValueKey('nav-7')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-8')), findsNothing);
+      expect(find.byTooltip('Dólar'), findsNothing);
+      expect(find.text('Dólar'), findsNothing);
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('la personal sí, y sin lecturas explica qué falta', (t) async {
+    await abrirApp(t, dollar: DollarState(client: offline()));
+    await t.tap(find.byKey(const ValueKey('nav-8')));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Tu agente aún no ha enviado una lectura'), findsOne);
+    expect(Analytics.tabNames[8], 'dolar');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  test('lee todos los campos acordados', () {
+    final l = LecturaDolar.fromJson(ejemplo());
+    expect(l.semanal, isTrue);
+    expect(l.cambio, closeTo(-6.70, 0.001));
+    expect(l.senal, Senal.esperar);
+    expect(l.dias, hasLength(5));
+    expect(l.mayorMovimiento!.cambio, -41.30);
+    expect(l.generadoBogota.hour, 14);
+    expect(l.fuentes.first.nombre, 'Yahoo Finance');
+  });
+
+  test('acepta la lectura del día con campos en null', () {
+    final l = LecturaDolar.fromJson({
+      'version': 1,
+      'generado': '2026-12-18T09:00:00-05:00',
+      'periodo': {'tipo': 'dia', 'desde': '2026-12-18', 'hasta': '2026-12-18'},
+      'apertura': null,
+      'maximo': null,
+      'minimo': null,
+      'cierre': 3480,
+    });
+    expect(l.cierre, 3480);
+    expect(l.cambio, isNull);
+  });
+
+  test('rechaza lo que no trae los campos obligatorios', () {
+    for (final k in ['version', 'generado', 'periodo', 'cierre']) {
+      expect(
+        () => LecturaDolar.fromJson(ejemplo()..remove(k)),
+        throwsFormatException,
+        reason: k,
+      );
+    }
+  });
+
+  test('avisa cuando la lectura es vieja', () {
+    final l = LecturaDolar.fromJson(ejemplo());
+    expect(l.vencida(DateTime.utc(2026, 12, 25)), isFalse);
+    expect(l.vencida(DateTime.utc(2026, 12, 28)), isTrue);
+  });
+
+  test('descarga, no duplica y conserva las lecturas al reabrir', () async {
+    final c = MockClient(
+      (_) async => http.Response.bytes(utf8.encode(jsonEncode(ejemplo())), 200),
+    );
+    final s = DollarState(client: c, clock: () => ahora);
+    await s.init();
+    expect(s.actual, isNull); // sin dirección no descarga nada
+    await s.setUrl('https://ejemplo.test/dolar.json');
+    await s.refresh();
+    expect(s.error, isNull);
+    expect(s.lecturas, hasLength(1));
+
+    final s2 = DollarState(client: offline(), clock: () => ahora);
+    await s2.init();
+    expect(s2.actual!.cierre, 3488.99);
+    expect(s2.error, isNotNull);
+  });
+
+  test('importa el historial y ordena de nueva a vieja', () async {
+    final s = DollarState(client: offline());
+    await s.importar(jsonEncode([anterior(), ejemplo()]));
+    expect(s.lecturas.map((l) => l.cierre), [3488.99, 3495.10]);
+    expect(() => s.importar('hola'), throwsFormatException);
+    expect(() => s.setUrl('http://x.co/a.json'), throwsFormatException);
+    expect(s.lecturas, hasLength(2));
+  });
+
+  for (final (name, size) in const [
+    ('70_dolar', Size(390, 2500)),
+    ('71_dolar_mac', Size(1280, 820)),
+  ]) {
+    testWidgets('captura $name', (t) async {
+      final market = MarketState(
+        api: MarketApi(
+          shots.fakeMarkets(),
+          () => DateTime.utc(2026, 12, 15, 15, 20),
+        ),
+      );
+      final dollar = DollarState(client: offline(), clock: () => ahora);
+      await t.runAsync(() async {
+        await shots.loadFonts();
+        await market.tick();
+        await dollar.importar(jsonEncode([anterior(), ejemplo()]));
+      });
+      await abrirApp(t, dollar: dollar, size: size, market: market);
+      await t.tap(find.byKey(const ValueKey('nav-8')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(seconds: 2));
+      expect(find.textContaining('No es una recomendación'), findsWidgets);
+      await expectLater(
+        find.byType(PulsoApp),
+        matchesGoldenFile('shots/$name.png'),
+      );
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+}

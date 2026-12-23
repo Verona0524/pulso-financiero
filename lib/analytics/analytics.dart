@@ -70,6 +70,7 @@ class Analytics {
     'ahorro',
     'newsletter',
     'alertas',
+    'dolar', // solo versión personal
   ];
 
   /// Registra que el usuario abrió una pestaña.

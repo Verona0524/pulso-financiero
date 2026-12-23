@@ -20,11 +20,16 @@ class HomeScreen extends StatelessWidget {
   final AppState state;
   final MarketState market;
   final ValueChanged<int> onNavigate;
+
+  /// Pestaña que abre la tarjeta del dólar: Mercados, o Dólar en la versión
+  /// personal.
+  final int dollarTab;
   const HomeScreen({
     super.key,
     required this.state,
     required this.market,
     required this.onNavigate,
+    this.dollarTab = 1,
   });
 
   @override
@@ -49,8 +54,11 @@ class HomeScreen extends StatelessWidget {
     ]..sort((a, b) => b.$2.compareTo(a.$2));
 
     final wide = MediaQuery.sizeOf(context).width >= (isDesktop ? 900 : 1000);
-    Widget hero(bool expand) =>
-        _DollarHero(market: market, expand: expand, onTap: () => onNavigate(1));
+    Widget hero(bool expand) => _DollarHero(
+      market: market,
+      expand: expand,
+      onTap: () => onNavigate(dollarTab),
+    );
     Widget btc(bool expand) => _BitcoinTile(
       market: market,
       expand: expand,
