@@ -1,0 +1,12 @@
+{
+  "name": "pulso-newsletter-correo",
+  "private": true,
+  "type": "module",
+  "description": "Suscripciones y envío por correo de la newsletter de Pulso Financiero (Cloudflare Worker + D1 + Resend)",
+  "scripts": {
+    "test": "node --test --no-warnings test/*.test.js",
+    "vista-previa": "node scripts/vista-previa.js",
+    "deploy": "npx wrangler deploy"
+  },
+  "engines": { "node": ">=22.5" }
+}
