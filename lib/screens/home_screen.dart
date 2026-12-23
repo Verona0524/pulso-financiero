@@ -450,10 +450,8 @@ class _DollarHeroState extends State<_DollarHero> {
                   : m.history['USD-COP'])
             : _cache[range];
         final change = range == ChartRange.dia
-            ? m.dayChangePct('USD-COP')
-            : (series == null || series.first == 0
-                  ? null
-                  : (series.last / series.first - 1) * 100);
+            ? m.dayChange('USD-COP')
+            : PriceChange.between(series?.first, series?.last);
         final color =
             p.accent; // la línea siempre naranja; el chip dice si sube
         return PCard(
@@ -525,15 +523,27 @@ class _DollarHeroState extends State<_DollarHero> {
                       child: ScaleTransition(scale: a, child: c),
                     ),
                     child: KeyedSubtree(
-                      key: ValueKey('$range$change'),
-                      child: ChangePill(change, compact: true),
+                      key: ValueKey('$range${change?.pct}'),
+                      child: ChangePill(change?.pct, compact: true),
                     ),
                   ),
                 ],
               ),
-              Text(
-                '${tr('Cambio', 'Change')} ${range.changeLabel}',
-                style: t.bodySmall?.copyWith(color: p.faint),
+              Row(
+                children: [
+                  if (change != null) ...[
+                    PesosChange(change.amount),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      '${tr('Cambio', 'Change')} ${range.changeLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall?.copyWith(color: p.faint),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               () {

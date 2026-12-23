@@ -180,11 +180,11 @@ class _LiveCardState extends State<_LiveCard> {
         final day = m.dayChart('USD-COP');
         final pts = r == ChartRange.dia ? day : _cache[r];
         // En semana y mes la variación es la de la gráfica que se ve.
-        final pct = r == ChartRange.dia
-            ? m.dayChangePct('USD-COP')
+        final change = r == ChartRange.dia
+            ? m.dayChange('USD-COP')
             : pts == null || pts.length < 2
             ? null
-            : ((q?.price ?? pts.last.price) / pts.first.price - 1) * 100;
+            : PriceChange.between(pts.first.price, q?.price ?? pts.last.price);
         String fecha(DateTime d) => '${d.day} ${monthShort(d)}';
         return PCard(
           padding: const EdgeInsets.all(20),
@@ -201,7 +201,7 @@ class _LiveCardState extends State<_LiveCard> {
                       style: t.bodySmall,
                     ),
                   ),
-                  ChangePill(pct),
+                  ChangePill(change?.pct),
                 ],
               ),
               const SizedBox(height: 8),
@@ -209,6 +209,10 @@ class _LiveCardState extends State<_LiveCard> {
                 q == null ? '—' : fmtCop(q.price),
                 style: t.displaySmall?.copyWith(fontFeatures: tabular),
               ),
+              if (change != null) ...[
+                const SizedBox(height: 4),
+                PesosChange(change.amount),
+              ],
               if (trm != null) ...[
                 const SizedBox(height: 4),
                 Text(

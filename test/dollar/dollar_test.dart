@@ -15,6 +15,7 @@ import 'package:pulso_financiero/dollar/models.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
 import 'package:pulso_financiero/newsletter/newsletter_state.dart';
+import 'package:pulso_financiero/ui/format.dart';
 import 'package:pulso_financiero/version.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -73,6 +74,33 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Tu agente aún no ha enviado una lectura'), findsOne);
     expect(Analytics.tabNames[8], 'dolar');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('el dólar muestra el cambio en pesos y en porcentaje', (t) async {
+    final market = MarketState(
+      api: MarketApi(
+        shots.fakeMarkets(),
+        () => DateTime.utc(2026, 12, 15, 15, 20),
+      ),
+    );
+    await t.runAsync(market.tick);
+    final c = market.dayChange('USD-COP')!;
+    final base = market.dayChart('USD-COP').first.price;
+    expect(c.amount, closeTo(3498.03 - base, 0.001));
+    expect(c.pct, closeTo(c.amount / base * 100, 0.001));
+    final texto = '−\$${fmtNum(c.amount.abs())} pesos';
+    await abrirApp(
+      t,
+      dollar: DollarState(client: offline()),
+      market: market,
+    );
+    for (final tab in [0, 1, 8]) {
+      await t.tap(find.byKey(ValueKey('nav-$tab')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(texto), findsOneWidget, reason: 'pestaña $tab');
+    }
     await t.pumpWidget(const SizedBox());
   });
 
