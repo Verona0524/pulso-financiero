@@ -41,7 +41,7 @@ Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una 
   - `WS_LONG_CPI`: IPC (variación anual y el índice para calcular la mensual).
 - Precios en vivo:
   - Coinbase (sin clave): Bitcoin y tasas de cambio de referencia para forex y USD/COP.
-  - Yahoo Finance (sin clave): acciones de cualquier bolsa, buscador e históricos por hora de USD/COP. No es una API oficial: puede limitar consultas o cambiar sin aviso.
+  - Yahoo Finance (sin clave): USD/COP (precio, cambio frente al cierre anterior y gráficas; Coinbase y la TRM quedan de respaldo), acciones de cualquier bolsa y buscador. No es una API oficial: puede limitar consultas o cambiar sin aviso.
   - Coinbase Exchange (sin clave): velas de 1 hora de Bitcoin.
   - datos.gov.co (sin clave): TRM oficial de la Superintendencia Financiera.
 - Los datos se guardan en el dispositivo y se actualizan cada 6 horas o al deslizar hacia abajo.

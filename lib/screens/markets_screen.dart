@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/market_api.dart';
 import '../market_state.dart';
+import '../ui/dollar_source.dart';
 import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
@@ -106,10 +107,14 @@ class _Summary extends StatelessWidget {
         history: m.history['USD-COP'],
         hourly: m.dayChart('USD-COP'),
         format: fmtCop,
-        error: m.errors['FX'],
-        footer: trm == null
-            ? null
-            : Row(
+        error: m.errors['USD-COP'],
+        footer: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DollarSource(m),
+            if (trm != null) ...[
+              const SizedBox(height: 6),
+              Row(
                 children: [
                   Icon(Icons.verified_outlined, size: 16, color: p.info),
                   const SizedBox(width: 6),
@@ -124,6 +129,9 @@ class _Summary extends StatelessWidget {
                   ),
                 ],
               ),
+            ],
+          ],
+        ),
       );
     }
     if (key == 'BTC-USD') {
@@ -311,7 +319,8 @@ class _HeroQuote extends StatelessWidget {
   final String? value;
   final double? change;
 
-  /// Cambio en pesos (solo el dólar), desde el mismo punto que [change].
+  /// Cambio en pesos (solo el dólar), desde el mismo punto que [change]: el
+  /// cierre anterior.
   final double? pesos;
   final List<double>? history;
   final List<PricePoint> hourly;
@@ -362,9 +371,13 @@ class _HeroQuote extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   ChangePill(change),
-                  if (hourly.length >= 2) ...[
+                  if (change != null && hourly.length >= 2) ...[
                     const SizedBox(height: 2),
-                    Text('24 h', style: t.labelSmall),
+                    // El dólar se compara con el cierre anterior.
+                    Text(
+                      pesos == null ? '24 h' : tr('hoy', 'today'),
+                      style: t.labelSmall,
+                    ),
                   ],
                 ],
               ),
@@ -971,10 +984,12 @@ class _Forex extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           tr(
-            'Tasas de referencia de Coinbase, cada 10 segundos. La variación es '
-                'desde que abriste la app.',
-            'Coinbase reference rates, every 10 seconds. The change is since '
-                'you opened the app.',
+            'Tasas de referencia de Coinbase, cada 10 segundos; el peso '
+                'colombiano, de Yahoo Finance. La variación es desde que '
+                'abriste la app.',
+            'Coinbase reference rates, every 10 seconds; the Colombian peso '
+                'comes from Yahoo Finance. The change is since you opened the '
+                'app.',
           ),
           style: t.bodySmall?.copyWith(color: p.faint),
           textAlign: TextAlign.center,

@@ -25,6 +25,9 @@ class Quote {
 
   /// Cotiza en Nueva York (horario conocido por [marketStatus]).
   final bool newYork;
+
+  /// De dónde salió el precio (ej. "Yahoo Finance"), si hace falta decirlo.
+  final String source;
   const Quote(
     this.symbol,
     this.price,
@@ -43,6 +46,7 @@ class Quote {
     this.opens,
     this.closes,
     this.newYork = true,
+    this.source = '',
   });
 }
 
@@ -61,9 +65,9 @@ class MarketException implements Exception {
 }
 
 /// Fuentes de precios en vivo.
-///  - Coinbase (sin clave): Bitcoin en USD y tasa USD/COP de referencia.
+///  - Coinbase (sin clave): Bitcoin en USD, forex y USD/COP de respaldo.
 ///    https://docs.cdp.coinbase.com/coinbase-app/track-apis/prices
-///  - Yahoo Finance (sin clave): acciones de cualquier bolsa y buscador. No es una
+///  - Yahoo Finance (sin clave): USD/COP, acciones de cualquier bolsa y buscador. No es una
 ///    API oficial: puede limitar consultas o cambiar sin aviso.
 ///  - datos.gov.co (sin clave): TRM oficial del día (Superfinanciera).
 ///  - Históricos por hora (sin clave): velas de 1 hora de Coinbase Exchange
@@ -130,6 +134,24 @@ class MarketApi {
         DateTime.tryParse(j['vigenciadesde'].toString()) ?? DateTime.now();
     return Quote('TRM', valor, desde);
   }
+
+  /// Dólar en pesos según Yahoo Finance (COP=X), con el cierre anterior y la
+  /// hora del precio.
+  Future<Quote> usdCop() async {
+    final q = await stock('COP=X');
+    return Quote(
+      'USD-COP',
+      q.price,
+      q.time,
+      changePct: q.changePct,
+      prevClose: q.prevClose,
+      intraday: q.intraday,
+      source: yahoo,
+    );
+  }
+
+  static const yahoo = 'Yahoo Finance';
+  static const coinbase = 'Coinbase';
 
   /// Cotización de una acción, sin clave (Yahoo Finance).
   /// Precio actual, cierre anterior y variación del día.

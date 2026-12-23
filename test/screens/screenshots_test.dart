@@ -167,6 +167,11 @@ http.Client fakeMarkets() => MockClient((req) async {
         'chart': {
           'result': [
             {
+              'meta': {
+                'regularMarketPrice': 3498.03,
+                'previousClose': 3515.4,
+                'regularMarketTime': now + 600,
+              },
               'timestamp': ts,
               'indicators': {
                 'quote': [
@@ -193,7 +198,7 @@ http.Client fakeMarkets() => MockClient((req) async {
   }
   if (u.contains('exchange-rates')) {
     return http.Response(
-      '{"data":{"currency":"USD","rates":{"COP":"${(3498.03 + w * 1.7).toStringAsFixed(2)}","EUR":"0.9132","GBP":"0.7841","JPY":"151.37","CHF":"0.8823","CAD":"1.3794","AUD":"1.5312","CNY":"7.1288","MXN":"17.4521","BRL":"5.4103","CLP":"938.2","PEN":"3.7312","ARS":"1094.5"}}}',
+      '{"data":{"currency":"USD","rates":{"COP":"${(3529.4 + w * 1.7).toStringAsFixed(2)}","EUR":"0.9132","GBP":"0.7841","JPY":"151.37","CHF":"0.8823","CAD":"1.3794","AUD":"1.5312","CNY":"7.1288","MXN":"17.4521","BRL":"5.4103","CLP":"938.2","PEN":"3.7312","ARS":"1094.5"}}}',
       200,
     );
   }

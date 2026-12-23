@@ -86,9 +86,11 @@ void main() {
     );
     await t.runAsync(market.tick);
     final c = market.dayChange('USD-COP')!;
-    final base = market.dayChart('USD-COP').first.price;
-    expect(c.amount, closeTo(3498.03 - base, 0.001));
-    expect(c.pct, closeTo(c.amount / base * 100, 0.001));
+    // Precio y cierre anterior de Yahoo Finance, no de Coinbase.
+    expect(c.amount, closeTo(3498.03 - 3515.4, 0.001));
+    expect(c.pct, closeTo(c.amount / 3515.4 * 100, 0.001));
+    expect(market.dayChart('USD-COP').last.price, 3498.03);
+    expect(market.fxRates['COP'], 3498.03);
     final texto = '−\$${fmtNum(c.amount.abs())} pesos';
     await abrirApp(
       t,
@@ -100,8 +102,76 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       await t.pump(const Duration(seconds: 1));
       expect(find.text(texto), findsOneWidget, reason: 'pestaña $tab');
+      expect(find.textContaining('Yahoo Finance · '), findsOneWidget);
     }
     await t.pumpWidget(const SizedBox());
+  });
+
+  test('si Yahoo falla usa el respaldo sin mezclar fuentes', () async {
+    var yahooOk = true, coinbaseOk = true;
+    var now = DateTime.utc(2026, 12, 23, 22);
+    final client = MockClient((r) async {
+      final u = r.url.toString();
+      if (u.contains('exchange-rates') && coinbaseOk) {
+        return http.Response(
+          '{"data":{"rates":{"COP":"3433.95","EUR":"0.9"}}}',
+          200,
+        );
+      }
+      if (r.url.pathSegments.last == 'COP=X' && yahooOk) {
+        return http.Response(
+          '{"chart":{"result":[{"meta":{"regularMarketPrice":3402.5,'
+          '"previousClose":3470.32,"regularMarketTime":1798062900},'
+          '"timestamp":[1798059300,1798062900],'
+          '"indicators":{"quote":[{"close":[3414,3402.5]}]}}]}}',
+          200,
+        );
+      }
+      if (u.contains('datos.gov.co')) {
+        return http.Response(
+          '[{"valor":"3472.7","vigenciadesde":"2026-12-23T00:00:00.000"}]',
+          200,
+        );
+      }
+      return http.Response('', 503);
+    });
+    final m = MarketState(api: MarketApi(client, () => now));
+    await m.tick();
+    expect(m.quotes['USD-COP']!.price, 3402.5);
+    expect(m.quotes['USD-COP']!.source, MarketApi.yahoo);
+    expect(m.dayChange('USD-COP')!.amount, closeTo(-67.82, 0.001));
+    expect(m.fxRates['COP'], 3402.5);
+
+    // Un corte breve no cambia de fuente.
+    yahooOk = false;
+    await m.tick();
+    expect(m.quotes['USD-COP']!.price, 3402.5);
+    expect(m.fxRates['COP'], 3402.5);
+
+    // Uno largo pasa a Coinbase, sin inventar un cambio ni tocar la gráfica.
+    now = now.add(const Duration(minutes: 11));
+    await m.tick();
+    expect(m.quotes['USD-COP']!.price, 3433.95);
+    expect(m.quotes['USD-COP']!.source, MarketApi.coinbase);
+    expect(m.dayChange('USD-COP'), isNull);
+    expect(m.history['USD-COP'], [3433.95]);
+    expect(m.dayChart('USD-COP').last.price, 3402.5);
+    expect(m.fxChangePct(const FxPair('COP', '')), 0);
+
+    // Y al volver Yahoo, vuelve con su cambio.
+    yahooOk = true;
+    await m.tick();
+    expect(m.quotes['USD-COP']!.source, MarketApi.yahoo);
+    expect(m.dayChange('USD-COP')!.amount, closeTo(-67.82, 0.001));
+
+    // Sin Yahoo ni Coinbase desde el principio: la TRM.
+    yahooOk = coinbaseOk = false;
+    final solo = MarketState(api: MarketApi(client, () => now));
+    await solo.tick();
+    await solo.tick();
+    expect(solo.quotes['USD-COP']!.price, 3472.7);
+    expect(solo.quotes['USD-COP']!.source, 'TRM');
+    expect(solo.errors['FX'], isNotNull);
   });
 
   test('lee todos los campos acordados', () {
