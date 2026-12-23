@@ -12,6 +12,7 @@ import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import '../i18n.dart';
+import 'stock_profile_sections.dart';
 
 /// Detalle de una acción, moneda, índice o cripto: nombre y precio grandes, gráfica limpia de borde a
 /// borde y el selector de periodo debajo (1D, 1S, 1M, 6M, 1A, 5A, Máx).
@@ -355,6 +356,17 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                   : tr('Añadir a mi lista', 'Add to my list'),
                             ),
                           ),
+                        ),
+                      ),
+
+                    // Empresa, dividendos y noticias
+                    if (_inst.isStock)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: StockProfileSections(
+                          api: m.api,
+                          symbol: symbol,
+                          quote: q,
                         ),
                       ),
                   ],
