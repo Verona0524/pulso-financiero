@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/market_api.dart';
 import '../instruments.dart';
 import '../market_state.dart';
+import '../ui/dollar_source.dart';
 import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
@@ -59,8 +60,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
         final q = m.quotes[symbol];
         final t = Theme.of(context).textTheme;
         final p = context.pal;
-        final errorKey = _inst.isDollar ? 'FX' : symbol;
-        final source = _inst.alwaysLive
+        final source = symbol == 'BTC-USD'
             ? tr('Coinbase y Yahoo Finance', 'Coinbase and Yahoo Finance')
             : 'Yahoo Finance';
         final inList = m.symbols.contains(symbol);
@@ -79,12 +79,19 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                 final pts = live.length >= 2
                     ? live
                     : snap.data ?? const <PricePoint>[];
+                // Un precio del dólar de respaldo (Coinbase o TRM) no se
+                // compara con la gráfica, que es de Yahoo.
+                final backup =
+                    _inst.isDollar && q != null && q.source != MarketApi.yahoo;
+                final first = pts.firstOrNull?.price;
                 // Referencia: cierre anterior en 1D; inicio del periodo en
                 // los demás.
-                final ref = range == ChartRange.dia
-                    ? q?.prevClose ?? pts.firstOrNull?.price
-                    : pts.firstOrNull?.price;
-                final last = q?.price ?? (pts.isEmpty ? null : pts.last.price);
+                final ref = backup
+                    ? null
+                    : range == ChartRange.dia
+                    ? q?.prevClose ?? (_inst.isDollar ? null : first)
+                    : first;
+                final last = q?.price ?? pts.lastOrNull?.price;
                 final diff = (last != null && ref != null) ? last - ref : null;
                 final pct = (diff != null && ref != 0)
                     ? diff / ref! * 100
@@ -168,6 +175,10 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                 ],
                               ),
                             ),
+                          if (_inst.isDollar) ...[
+                            const SizedBox(height: 4),
+                            DollarSource(m),
+                          ],
                           // El horario de la bolsa solo aplica a acciones e
                           // índices.
                           if (_inst.isStock || _inst.isIndex) ...[
@@ -190,7 +201,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                               pts,
                               reference: ref,
                               color: c,
-                              format: fmtNum,
+                              format: (v) => fmtNum(v, dec: _inst.isFx ? 4 : 2),
                               tooltip: (d, v) => '${_tooltip(d)}\n${_price(v)}',
                             )
                           : Center(
@@ -243,7 +254,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                         children: [
                           Text(tr('Datos', 'Data'), style: t.headlineSmall),
                           const SizedBox(height: 8),
-                          if (!_inst.alwaysLive)
+                          if (symbol != 'BTC-USD')
                             _DataRow(
                               tr('Cierre anterior', 'Previous close'),
                               q?.prevClose == null
@@ -276,11 +287,11 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                             ),
                             style: t.bodySmall?.copyWith(color: p.faint),
                           ),
-                          if (m.errors[errorKey] != null)
+                          if (m.errors[symbol] != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                m.errors[errorKey]!,
+                                m.errors[symbol]!,
                                 style: t.bodySmall?.copyWith(color: p.down),
                               ),
                             ),

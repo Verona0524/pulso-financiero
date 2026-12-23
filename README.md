@@ -17,7 +17,7 @@ La pública es la que sale por defecto, para que el apartado Dólar nunca llegue
 Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una reemplaza a la otra.
 
 ## Pantallas
-- **Inicio:** país favorito, dólar y Bitcoin en vivo y lista de los últimos datos publicados. Ajustes en el ícono ⚙️.
+- **Inicio:** dólar en vivo y dos tarjetas que cada usuario llena con lo que quiera (botón ⇄): inflación anual, inflación mensual o tasa de interés de cualquier país, o un precio del mercado. También trae país favorito y los últimos datos publicados. Tocar un dato abre su detalle; a Mercados solo lleva «Ver todo». Ajustes en el ícono ⚙️.
 - **Mercados** (se actualiza cada 10 segundos mientras la app está abierta):
   - Resumen: Bitcoin (BTC/USD), dólar en Colombia (USD/COP), TRM oficial y Bitcoin en pesos.
   - Acciones EE. UU.: buscador de cualquier acción y una lista de hasta 20 en vivo, sin clave (por defecto Apple, Microsoft, Nvidia, Amazon, Tesla y Ecopetrol).
@@ -41,7 +41,7 @@ Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una 
   - `WS_LONG_CPI`: IPC (variación anual y el índice para calcular la mensual).
 - Precios en vivo:
   - Coinbase (sin clave): Bitcoin y tasas de cambio de referencia para forex y USD/COP.
-  - Yahoo Finance (sin clave): acciones de EE. UU., buscador e históricos por hora de USD/COP. No es una API oficial: puede limitar consultas o cambiar sin aviso.
+  - Yahoo Finance (sin clave): USD/COP (precio, cambio frente al cierre anterior y gráficas; Coinbase y la TRM quedan de respaldo), acciones de EE. UU. y buscador. No es una API oficial: puede limitar consultas o cambiar sin aviso.
   - Coinbase Exchange (sin clave): velas de 1 hora de Bitcoin.
   - datos.gov.co (sin clave): TRM oficial de la Superintendencia Financiera.
 - Los datos se guardan en el dispositivo y se actualizan cada 6 horas o al deslizar hacia abajo.

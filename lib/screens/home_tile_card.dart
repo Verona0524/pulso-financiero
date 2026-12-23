@@ -140,8 +140,7 @@ class HomeTileCard extends StatelessWidget {
     final q = market.quotes[key];
     final day = market.dayChart(key);
     final change = inst.alwaysLive ? market.dayChangePct(key) : q?.changePct;
-    final failed =
-        q == null && market.errors[inst.isDollar ? 'FX' : key] != null;
+    final failed = q == null && market.errors[key] != null;
     return _ValueBody(
       value: q?.price,
       missing: failed,
@@ -400,6 +399,7 @@ class _TilePickerState extends State<_TilePicker> {
                     ChoiceChip(
                       key: ValueKey('tile-country-${c.code}'),
                       label: Text(c.name),
+                      showCheckmark: false,
                       selected: c.code == country,
                       onSelected: (_) => setState(() => country = c.code),
                     ),

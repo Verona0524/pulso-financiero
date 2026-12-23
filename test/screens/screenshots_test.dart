@@ -167,6 +167,11 @@ http.Client fakeMarkets() => MockClient((req) async {
         'chart': {
           'result': [
             {
+              'meta': {
+                'regularMarketPrice': 3498.03,
+                'previousClose': 3515.4,
+                'regularMarketTime': now + 600,
+              },
               'timestamp': ts,
               'indicators': {
                 'quote': [
@@ -193,7 +198,7 @@ http.Client fakeMarkets() => MockClient((req) async {
   }
   if (u.contains('exchange-rates')) {
     return http.Response(
-      '{"data":{"currency":"USD","rates":{"COP":"${(3498.03 + w * 1.7).toStringAsFixed(2)}","EUR":"0.9132","GBP":"0.7841","JPY":"151.37","CHF":"0.8823","CAD":"1.3794","AUD":"1.5312","CNY":"7.1288","MXN":"17.4521","BRL":"5.4103","CLP":"938.2","PEN":"3.7312","ARS":"1094.5"}}}',
+      '{"data":{"currency":"USD","rates":{"COP":"${(3529.4 + w * 1.7).toStringAsFixed(2)}","EUR":"0.9132","GBP":"0.7841","JPY":"151.37","CHF":"0.8823","CAD":"1.3794","AUD":"1.5312","CNY":"7.1288","MXN":"17.4521","BRL":"5.4103","CLP":"938.2","PEN":"3.7312","ARS":"1094.5"}}}',
       200,
     );
   }
@@ -250,6 +255,7 @@ http.Client fakeMarkets() => MockClient((req) async {
           'AMZN': (231.7, 0.58),
           'TSLA': (402.1, -1.87),
           'EC': (11.42, 0.71),
+          'EURUSD=X': (1.0951, 0.24),
         }[s] ??
         (100.0, 0.0);
     final pc = base.$1 / (1 + base.$2 / 100);
@@ -259,7 +265,9 @@ http.Client fakeMarkets() => MockClient((req) async {
           'result': [
             {
               'meta': {
-                'regularMarketPrice': base.$1 + w * 0.08,
+                'regularMarketPrice':
+                    base.$1 * (s.endsWith('=X') ? 1 + w * 0.0001 : 1) +
+                    (s.endsWith('=X') ? 0 : w * 0.08),
                 'previousClose': pc,
               },
               'timestamp': [
@@ -384,6 +392,60 @@ void main() {
   const phone = Size(390, 844);
   const mac = Size(1280, 820);
   testWidgets('inicio', (t) => shot(t, '01_inicio', phone));
+  // Tarjetas de Inicio: hoja para elegir y el resultado.
+  testWidgets(
+    'inicio elegir dato',
+    (t) => shot(
+      t,
+      '73_inicio_elegir_dato',
+      phone,
+      then: () async {
+        await t.tap(find.byKey(const ValueKey('home-tile-1')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 600));
+      },
+    ),
+  );
+  testWidgets(
+    'inicio datos elegidos',
+    (t) => shot(
+      t,
+      '74_inicio_datos_elegidos',
+      phone,
+      then: () async {
+        for (final (slot, country, key) in [
+          (0, 'US', 'mom:US'),
+          (1, 'MX', 'rate:MX'),
+        ]) {
+          await t.tap(find.byKey(ValueKey('home-tile-$slot')));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 600));
+          await t.tap(find.byKey(ValueKey('tile-country-$country')));
+          await t.pump(const Duration(milliseconds: 300));
+          await t.tap(find.byKey(ValueKey('tile-$key')));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 600));
+        }
+      },
+    ),
+  );
+  testWidgets(
+    'inicio detalle euro',
+    (t) => shot(
+      t,
+      '75_inicio_detalle_euro',
+      const Size(390, 1000),
+      then: () async {
+        await t.tap(find.text('EUR/USD').first);
+        for (var i = 0; i < 3; i++) {
+          await t.pump(const Duration(milliseconds: 400));
+          await t.runAsync(
+            () => Future.delayed(const Duration(milliseconds: 40)),
+          );
+        }
+      },
+    ),
+  );
   testWidgets('mercados', (t) => shot(t, '02_mercados', phone, tab: 1));
   testWidgets(
     'acciones',
@@ -655,10 +717,7 @@ void main() {
     'ahorro ingles',
     (t) => shot(t, '62_mac_ahorro_en', mac, tab: 7, lang: AppLang.en),
   );
-  testWidgets(
-    'ahorro mac',
-    (t) => shot(t, '63_mac_ahorro', mac, tab: 7),
-  );
+  testWidgets('ahorro mac', (t) => shot(t, '63_mac_ahorro', mac, tab: 7));
   testWidgets('elegir idioma', (tester) async {
     final (state, market) = await setup(tester);
     final news = (await tester.runAsync(newsletter))!;
@@ -666,9 +725,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     addTearDown(() => appLang = AppLang.es);
-    await tester.pumpWidget(
-      PulsoApp(state: state, market: market, news: news),
-    );
+    await tester.pumpWidget(PulsoApp(state: state, market: market, news: news));
     market.stop();
     await tester.pump(const Duration(seconds: 2));
     await expectLater(
