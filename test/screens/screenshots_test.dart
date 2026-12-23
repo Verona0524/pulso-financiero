@@ -292,6 +292,23 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
+  if (u.contains('/v1/finance/search')) {
+    Map<String, String> r(String s, String n, String e) => {
+      'symbol': s,
+      'longname': n,
+      'exchDisp': e,
+      'quoteType': 'EQUITY',
+    };
+    return http.Response(
+      jsonEncode({
+        'quotes': [
+          r('EC', 'Ecopetrol S.A.', 'NYSE'),
+          r('ECOPETROL.CL', 'Ecopetrol S.A.', 'Colombia'),
+        ],
+      }),
+      200,
+    );
+  }
   return http.Response('', 404);
 });
 
@@ -395,6 +412,41 @@ void main() {
       then: () async {
         await t.tap(find.text('Acciones'));
         await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'escoger acciones',
+    (t) => shot(
+      t,
+      '33_escoger_acciones',
+      phone,
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.byKey(const ValueKey('add-stock')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'buscar acciones',
+    (t) => shot(
+      t,
+      '34_buscar_acciones',
+      phone,
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.byKey(const ValueKey('add-stock')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        await t.enterText(find.byType(TextField), 'ecopetrol');
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump();
       },
     ),
   );
@@ -655,10 +707,7 @@ void main() {
     'ahorro ingles',
     (t) => shot(t, '62_mac_ahorro_en', mac, tab: 7, lang: AppLang.en),
   );
-  testWidgets(
-    'ahorro mac',
-    (t) => shot(t, '63_mac_ahorro', mac, tab: 7),
-  );
+  testWidgets('ahorro mac', (t) => shot(t, '63_mac_ahorro', mac, tab: 7));
   testWidgets('elegir idioma', (tester) async {
     final (state, market) = await setup(tester);
     final news = (await tester.runAsync(newsletter))!;
@@ -666,9 +715,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     addTearDown(() => appLang = AppLang.es);
-    await tester.pumpWidget(
-      PulsoApp(state: state, market: market, news: news),
-    );
+    await tester.pumpWidget(PulsoApp(state: state, market: market, news: news));
     market.stop();
     await tester.pump(const Duration(seconds: 2));
     await expectLater(
