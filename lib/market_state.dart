@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analytics/analytics.dart';
 import 'data/market_api.dart';
+import 'i18n.dart';
 
 /// Acciones por defecto (suposición, editable en la app).
 const defaultStocks = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'TSLA', 'EC'];
@@ -175,7 +176,10 @@ class MarketState extends ChangeNotifier {
           }
           errors.remove(e.key);
         } catch (err) {
-          errors[e.key] = err.toString();
+          errors[e.key] = tr(
+            'La fuente no responde en este momento',
+            'The source isn\'t responding right now',
+          );
           Analytics.sourceError(switch (e.key) {
             'FX' || 'BTC-USD' => 'coinbase',
             'TRM' => 'datos_gov_co',

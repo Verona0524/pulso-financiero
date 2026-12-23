@@ -138,11 +138,8 @@ class HomeScreen extends StatelessWidget {
                             'No se pudieron descargar los datos',
                             'Couldn\'t download the data',
                           )
-                        : tr(
-                            'Algunos países no se actualizaron',
-                            'Some countries didn\'t update',
-                          ),
-                    detail: state.errors.first,
+                        : tr('Mostrando datos guardados', 'Showing saved data'),
+                    detail: state.errorNote,
                     onRetry: state.refresh,
                   ),
 
