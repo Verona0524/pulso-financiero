@@ -4,7 +4,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/market_api.dart';
+import '../instruments.dart';
 import '../market_state.dart';
+import '../ui/dollar_source.dart';
 import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
@@ -12,7 +14,7 @@ import '../ui/theme.dart';
 import '../i18n.dart';
 import 'stock_profile_sections.dart';
 
-/// Detalle de una acción: nombre y precio grandes, gráfica limpia de borde a
+/// Detalle de una acción, moneda, índice o cripto: nombre y precio grandes, gráfica limpia de borde a
 /// borde y el selector de periodo debajo (1D, 1S, 1M, 6M, 1A, 5A, Máx).
 class StockDetailScreen extends StatefulWidget {
   final MarketState m;
@@ -30,11 +32,14 @@ class StockDetailScreen extends StatefulWidget {
 }
 
 class _StockDetailScreenState extends State<StockDetailScreen> {
+  late final _inst = Instrument(widget.symbol);
   ChartRange range = ChartRange.dia;
   final Map<ChartRange, Future<List<PricePoint>>> _charts = {};
 
-  Future<List<PricePoint>> _chart(ChartRange r) =>
-      _charts.putIfAbsent(r, () => widget.m.api.stockChart(widget.symbol, r));
+  Future<List<PricePoint>> _chart(ChartRange r) => _charts.putIfAbsent(
+    r,
+    () => widget.m.api.stockChart(_inst.chartSymbol, r),
+  );
 
   String _tooltip(DateTime d) => switch (range) {
     ChartRange.dia => HourlyChart.hhmm(d),
@@ -55,8 +60,12 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
         final t = Theme.of(context).textTheme;
         final p = context.pal;
         final inList = m.symbols.contains(symbol);
-        final name = widget.name ?? m.nameOf(symbol);
-        String money(double v) => stockMoney(v, q?.currency);
+        final name = widget.name ?? _inst.name ?? m.nameOf(symbol);
+        String money(double v) => _inst.format(v, currency: q?.currency);
+        String plain(double v) => fmtNum(v, dec: _inst.isFx ? 4 : 2);
+        final source = symbol == 'BTC-USD'
+            ? tr('Coinbase y Yahoo Finance', 'Coinbase and Yahoo Finance')
+            : 'Yahoo Finance';
         return Scaffold(
           appBar: AppBar(),
           body: ContentWidth(
@@ -64,13 +73,26 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
             child: FutureBuilder<List<PricePoint>>(
               future: _chart(range),
               builder: (context, snap) {
-                final pts = snap.data ?? const <PricePoint>[];
+                // Dólar y Bitcoin: las mismas 24 horas que se ven en Inicio.
+                final live = range == ChartRange.dia && _inst.alwaysLive
+                    ? m.dayChart(symbol)
+                    : const <PricePoint>[];
+                final pts = live.length >= 2
+                    ? live
+                    : snap.data ?? const <PricePoint>[];
+                // Un precio del dólar de respaldo (Coinbase o TRM) no se
+                // compara con la gráfica, que es de Yahoo.
+                final backup =
+                    _inst.isDollar && q != null && q.source != MarketApi.yahoo;
+                final first = pts.firstOrNull?.price;
                 // Referencia: cierre anterior en 1D; inicio del periodo en
                 // los demás.
-                final ref = range == ChartRange.dia
-                    ? q?.prevClose
-                    : (pts.isEmpty ? null : pts.first.price);
-                final last = q?.price ?? (pts.isEmpty ? null : pts.last.price);
+                final ref = backup
+                    ? null
+                    : range == ChartRange.dia
+                    ? q?.prevClose ?? (_inst.isDollar ? null : first)
+                    : first;
+                final last = q?.price ?? pts.lastOrNull?.price;
                 final diff = (last != null && ref != null) ? last - ref : null;
                 final pct = (diff != null && ref != 0)
                     ? diff / ref! * 100
@@ -96,8 +118,8 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  name == null
-                                      ? tr('Acción', 'Stock')
+                                  name == null || !_inst.isStock
+                                      ? _inst.kind
                                       : '$symbol • $name',
                                   style: t.titleMedium?.copyWith(
                                     color: p.muted,
@@ -108,7 +130,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          _TickerCircle(symbol),
+                          _TickerCircle(_inst.badge),
                         ],
                       ),
                     ),
@@ -158,11 +180,19 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                 ],
                               ),
                             ),
-                          const SizedBox(height: 4),
-                          Text(
-                            stockMarketStatus(q, m.api.clock()),
-                            style: t.bodySmall,
-                          ),
+                          if (_inst.isDollar) ...[
+                            const SizedBox(height: 4),
+                            DollarSource(m),
+                          ],
+                          // El horario de la bolsa solo aplica a acciones e
+                          // índices.
+                          if (_inst.isStock || _inst.isIndex) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              stockMarketStatus(q, m.api.clock()),
+                              style: t.bodySmall,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -176,7 +206,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                               pts,
                               reference: ref,
                               color: c,
-                              format: fmtNum,
+                              format: plain,
                               tooltip: (d, v) => '${_tooltip(d)}\n${money(v)}',
                             )
                           : Center(
@@ -229,10 +259,11 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                         children: [
                           Text(tr('Datos', 'Data'), style: t.headlineSmall),
                           const SizedBox(height: 8),
-                          _DataRow(
-                            tr('Cierre anterior', 'Previous close'),
-                            q?.prevClose == null ? '—' : money(q!.prevClose!),
-                          ),
+                          if (symbol != 'BTC-USD')
+                            _DataRow(
+                              tr('Cierre anterior', 'Previous close'),
+                              q?.prevClose == null ? '—' : money(q!.prevClose!),
+                            ),
                           if (pts.length >= 2) ...[
                             _DataRow(
                               tr('Máximo del periodo', 'Period high'),
@@ -246,19 +277,19 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                           if (q?.dayLow != null && q?.dayHigh != null)
                             _DataRow(
                               tr('Rango de hoy', 'Day range'),
-                              '${money(q!.dayLow!)} – ${fmtNum(q.dayHigh!)}',
+                              '${money(q!.dayLow!)} – ${plain(q.dayHigh!)}',
                             ),
                           if (q?.yearLow != null && q?.yearHigh != null)
                             _DataRow(
                               tr('Rango de 52 semanas', '52-week range'),
-                              '${money(q!.yearLow!)} – ${fmtNum(q.yearHigh!)}',
+                              '${money(q!.yearLow!)} – ${plain(q.yearHigh!)}',
                             ),
-                          if (q?.volume != null)
+                          if ((q?.volume ?? 0) > 0)
                             _DataRow(
                               tr('Volumen', 'Volume'),
                               fmtNum(q!.volume!, dec: 0),
                             ),
-                          if (q?.exchange != null)
+                          if (_inst.isStock && q?.exchange != null)
                             _DataRow(tr('Bolsa', 'Exchange'), q!.exchange!),
                           _DataRow(
                             tr('Actualizado', 'Updated'),
@@ -267,10 +298,10 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                           const SizedBox(height: 10),
                           Text(
                             tr(
-                              'Datos de Yahoo Finance; pueden tener unos minutos '
+                              'Datos de $source; pueden tener unos minutos '
                                   'de retraso. Solo informativo: no es una '
                                   'recomendación de inversión.',
-                              'Data from Yahoo Finance; may be delayed a few '
+                              'Data from $source; may be delayed a few '
                                   'minutes. For information only: not an '
                                   'investment recommendation.',
                             ),
@@ -289,49 +320,55 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Botón ancho
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: SizedBox(
-                        height: 60,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            shape: const StadiumBorder(),
-                            backgroundColor: inList ? p.surface2 : p.accent,
-                            foregroundColor: inList ? p.text : null,
-                          ),
-                          onPressed: () async {
-                            if (inList) {
-                              await m.removeSymbol(symbol);
-                            } else {
-                              final msg = await m.addSymbol(symbol, name: name);
-                              if (msg != null && context.mounted) {
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(SnackBar(content: Text(msg)));
+                    // Botón ancho: "Mi lista" es solo de acciones.
+                    if (_inst.isStock)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: SizedBox(
+                          height: 60,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              backgroundColor: inList ? p.surface2 : p.accent,
+                              foregroundColor: inList ? p.text : null,
+                            ),
+                            onPressed: () async {
+                              if (inList) {
+                                await m.removeSymbol(symbol);
+                              } else {
+                                final msg = await m.addSymbol(
+                                  symbol,
+                                  name: name,
+                                );
+                                if (msg != null && context.mounted) {
+                                  ScaffoldMessenger.of(
+                                    context,
+                                  ).showSnackBar(SnackBar(content: Text(msg)));
+                                }
                               }
-                            }
-                          },
-                          icon: Icon(
-                            inList ? Icons.check_rounded : Icons.add_rounded,
-                          ),
-                          label: Text(
-                            inList
-                                ? tr('En mi lista', 'In my list')
-                                : tr('Añadir a mi lista', 'Add to my list'),
+                            },
+                            icon: Icon(
+                              inList ? Icons.check_rounded : Icons.add_rounded,
+                            ),
+                            label: Text(
+                              inList
+                                  ? tr('En mi lista', 'In my list')
+                                  : tr('Añadir a mi lista', 'Add to my list'),
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
                     // Empresa, dividendos y noticias
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: StockProfileSections(
-                        api: m.api,
-                        symbol: symbol,
-                        quote: q,
+                    if (_inst.isStock)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: StockProfileSections(
+                          api: m.api,
+                          symbol: symbol,
+                          quote: q,
+                        ),
                       ),
-                    ),
                   ],
                 );
               },

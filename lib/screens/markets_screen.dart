@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/market_api.dart';
+import '../instruments.dart';
 import '../market_state.dart';
 import '../ui/dollar_source.dart';
 import '../ui/format.dart';
@@ -699,13 +700,16 @@ class _QuoteRow extends StatelessWidget {
   }
 }
 
+/// Abre el detalle de una acción, moneda, índice, materia prima o cripto.
 void openStock(
   BuildContext context,
   MarketState m,
   String symbol, {
   String? name,
 }) {
-  if (!m.symbols.contains(symbol)) m.openDetail(symbol);
+  if (!m.symbols.contains(symbol) && !Instrument(symbol).alwaysLive) {
+    m.openDetail(symbol);
+  }
   Navigator.of(context)
       .push(
         MaterialPageRoute(

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analytics/analytics.dart';
 import 'data/market_api.dart';
+import 'home_tiles.dart';
 import 'i18n.dart';
 
 /// Acciones por defecto (suposición, editable en la app).
@@ -118,6 +119,31 @@ class MarketState extends ChangeNotifier {
     tick();
   }
 
+  /// Las 2 tarjetas de Inicio que el usuario elige (ver [HomeTile]).
+  List<String> homeTiles = List.of(defaultHomeTiles);
+
+  /// Cambia una tarjeta de Inicio ([slot] 0 o 1). Si la otra ya muestra lo
+  /// mismo, se intercambian. [favorite] es el país favorito actual.
+  Future<void> setHomeTile(int slot, String key, String favorite) async {
+    final next = List.of(homeTiles);
+    if (HomeTile.resolve(next[1 - slot], favorite) == key) {
+      next[1 - slot] = next[slot];
+    }
+    next[slot] = key;
+    homeTiles = next;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList(
+      'homeTiles',
+      homeTiles,
+    );
+    tick();
+  }
+
+  Iterable<String> get _homeQuotes => homeTiles
+      .map((k) => HomeTile.parse(k)?.symbol)
+      .nonNulls
+      .where((s) => s != 'USD-COP' && s != 'BTC-USD');
+
   /// Favoritos que no son el dólar ni Bitcoin: se consultan como acciones.
   Iterable<String> get _summaryQuotes =>
       summary.where((s) => s != 'USD-COP' && s != 'BTC-USD');
@@ -134,7 +160,10 @@ class MarketState extends ChangeNotifier {
   DateTime? lastUpdate;
   Timer? _timer;
   bool _busy = false;
-  bool _again = false; // Se agregó una acción durante una consulta
+
+  /// Pidieron actualizar durante otra consulta (ej. al elegir otra tarjeta):
+  /// se repite al terminar, sin esperar los 10 segundos.
+  bool _again = false;
 
   /// Nombres que dio el buscador, mientras llega la cotización.
   final Map<String, String> _names = {};
@@ -151,6 +180,12 @@ class MarketState extends ChangeNotifier {
     symbols = prefs.getStringList('stocks') ?? symbols;
     final sm = prefs.getStringList('summary');
     if (sm != null && sm.length == 2) summary = sm;
+    final ht = prefs.getStringList('homeTiles');
+    if (ht != null &&
+        ht.length == 2 &&
+        ht.every((k) => HomeTile.parse(k) != null)) {
+      homeTiles = ht;
+    }
     notifyListeners();
   }
 
@@ -161,7 +196,9 @@ class MarketState extends ChangeNotifier {
   void start() {
     if (_timer != null) return;
     tick();
-    _timer = Timer.periodic(interval, (_) => tick());
+    _timer = Timer.periodic(interval, (_) {
+      if (!_busy) tick();
+    });
     notifyListeners();
   }
 
@@ -172,11 +209,19 @@ class MarketState extends ChangeNotifier {
   }
 
   Future<void> tick() async {
-    if (_busy) return;
+    if (_busy) {
+      _again = true;
+      return;
+    }
     _busy = true;
     final jobs = <String, Future<Quote> Function()>{
       'BTC-USD': api.bitcoinUsd,
-      for (final s in {...symbols, ..._summaryQuotes, ?detailSymbol})
+      for (final s in {
+        ...symbols,
+        ..._summaryQuotes,
+        ..._homeQuotes,
+        ?detailSymbol,
+      })
         s: () => api.stock(s),
     };
     // La TRM oficial cambia una vez al día: basta con pedirla cada 10 min.

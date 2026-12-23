@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../data/calendar_data.dart';
 import '../data/countries.dart';
 import '../data/market_api.dart';
+import '../instruments.dart';
 import '../market_state.dart';
 import '../models.dart';
 import '../ui/dollar_source.dart';
@@ -14,6 +15,8 @@ import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/theme.dart';
 import 'country_detail_screen.dart';
+import 'home_tile_card.dart';
+import 'markets_screen.dart' show openStock;
 import 'settings_screen.dart';
 import '../i18n.dart';
 
@@ -22,15 +25,15 @@ class HomeScreen extends StatelessWidget {
   final MarketState market;
   final ValueChanged<int> onNavigate;
 
-  /// Pestaña que abre la tarjeta del dólar: Mercados, o Dólar en la versión
-  /// personal.
-  final int dollarTab;
+  /// Pestaña que abre la tarjeta del dólar en la versión personal (Dólar).
+  /// Null: abre su detalle, como los demás precios.
+  final int? dollarTab;
   const HomeScreen({
     super.key,
     required this.state,
     required this.market,
     required this.onNavigate,
-    this.dollarTab = 1,
+    this.dollarTab,
   });
 
   @override
@@ -55,21 +58,21 @@ class HomeScreen extends StatelessWidget {
     ]..sort((a, b) => b.$2.compareTo(a.$2));
 
     final wide = MediaQuery.sizeOf(context).width >= (isDesktop ? 900 : 1000);
+    // Tocar un precio abre su detalle; a Mercados solo lleva "Ver todo".
+    void open(String symbol) => symbol == 'USD-COP' && dollarTab != null
+        ? onNavigate(dollarTab!)
+        : openStock(context, market, symbol);
     Widget hero(bool expand) => _DollarHero(
       market: market,
       expand: expand,
-      onTap: () => onNavigate(dollarTab),
+      onTap: () => open('USD-COP'),
     );
-    Widget btc(bool expand) => _BitcoinTile(
+    Widget tile(int slot, bool expand) => HomeTileCard(
+      state: state,
       market: market,
+      slot: slot,
       expand: expand,
-      onTap: () => onNavigate(1),
-    );
-    Widget ring() => _InflationRing(
-      snapshot: fav,
-      onTap: fav == null
-          ? null
-          : () => openCountry(context, state, fav.country.code),
+      onOpenQuote: open,
     );
 
     return Scaffold(
@@ -144,7 +147,7 @@ class HomeScreen extends StatelessWidget {
                     onRetry: state.refresh,
                   ),
 
-                // Dólar (grande), Bitcoin e inflación del país favorito.
+                // Dólar (grande) y las 2 tarjetas que elige el usuario.
                 // En Mac quedan lado a lado, como un tablero.
                 if (wide)
                   enter(
@@ -162,9 +165,9 @@ class HomeScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Expanded(child: btc(true)),
+                                  Expanded(child: tile(0, true)),
                                   const SizedBox(height: 16),
-                                  Expanded(child: ring()),
+                                  Expanded(child: tile(1, true)),
                                 ],
                               ),
                             ),
@@ -187,9 +190,9 @@ class HomeScreen extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(child: btc(false)),
+                            Expanded(child: tile(0, false)),
                             const SizedBox(width: 12),
-                            Expanded(child: ring()),
+                            Expanded(child: tile(1, false)),
                           ],
                         ),
                       ),
@@ -226,7 +229,7 @@ class HomeScreen extends StatelessWidget {
                                     dec: 4,
                                   ),
                             change: market.fxChangePct(fxPairs.first),
-                            onTap: () => onNavigate(1),
+                            onTap: () => open(fxSymbol(fxPairs.first)),
                           ),
                           for (final s in market.symbols.take(4))
                             _TickerCard(
@@ -240,7 +243,7 @@ class HomeScreen extends StatelessWidget {
                                     ),
                               change: market.quotes[s]?.changePct,
                               history: market.history[s],
-                              onTap: () => onNavigate(1),
+                              onTap: () => open(s),
                             ),
                         ],
                       ),
@@ -300,7 +303,7 @@ class HomeScreen extends StatelessWidget {
                           children: [
                             for (var i = 0; i < upcoming.length; i++) ...[
                               if (i > 0) Divider(indent: 68, color: p.border),
-                              _EventRow(upcoming[i]),
+                              _EventRow(upcoming[i], state: state),
                             ],
                           ],
                         ),
@@ -567,152 +570,6 @@ class _DollarHeroState extends State<_DollarHero> {
           ),
         );
       },
-    );
-  }
-}
-
-class _BitcoinTile extends StatelessWidget {
-  final MarketState market;
-  final VoidCallback onTap;
-  final bool expand;
-  const _BitcoinTile({
-    required this.market,
-    required this.onTap,
-    this.expand = false,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final p = context.pal;
-    return ListenableBuilder(
-      listenable: market,
-      builder: (context, _) {
-        final q = market.quotes['BTC-USD'];
-        final day = market.dayChart('BTC-USD');
-        final hist = day.length >= 2
-            ? [for (final x in day) x.price]
-            : market.history['BTC-USD'];
-        final ch = market.dayChangePct('BTC-USD');
-        return PCard(
-          onTap: onTap,
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Bitcoin', style: t.bodySmall),
-              const SizedBox(height: 6),
-              q == null
-                  ? const Skeleton(height: 24, width: 110)
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: CountUp(
-                        q.price,
-                        format: (v) => 'US\$${fmtNum(v, dec: 0)}',
-                        style: t.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w300,
-                          fontSize: 26,
-                          letterSpacing: -0.8,
-                          fontFeatures: tabular,
-                        ),
-                      ),
-                    ),
-              const SizedBox(height: 6),
-              ChangePill(ch, compact: true),
-              const SizedBox(height: 10),
-              () {
-                final chart = (hist?.length ?? 0) >= 2
-                    ? FlowChart(
-                        hist!,
-                        color: p.change(ch),
-                        fill: false,
-                        dot: false,
-                        strokeWidth: 2,
-                      )
-                    : const SizedBox.shrink();
-                return expand
-                    ? Expanded(child: chart)
-                    : SizedBox(height: 48, child: chart);
-              }(),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Meta de inflación de cada banco central (punto medio del rango).
-const inflationTargets = {
-  'CO': 3.0,
-  'US': 2.0,
-  'XM': 2.0,
-  'MX': 3.0,
-  'BR': 3.0,
-  'CL': 3.0,
-  'PE': 2.0,
-};
-
-/// Anillo con la inflación del país favorito frente a la meta.
-class _InflationRing extends StatelessWidget {
-  final CountrySnapshot? snapshot;
-  final VoidCallback? onTap;
-  const _InflationRing({required this.snapshot, this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final p = context.pal;
-    final s = snapshot;
-    final yoy = s?.lastYoY?.value;
-    final target = s == null ? null : inflationTargets[s.country.code];
-    // El anillo lleno es el doble de la meta: a la mitad, justo en la meta.
-    final frac = yoy == null || target == null ? 0.0 : yoy / (target * 2);
-    final color = yoy == null || target == null
-        ? p.accent
-        : (yoy > target + 1 ? p.accent : (yoy < target - 1 ? p.info : p.up));
-    return PCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            s == null
-                ? tr('Inflación', 'Inflation')
-                : tr(
-                    'Inflación ${s.country.name}',
-                    '${s.country.name} inflation',
-                  ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: s == null
-                ? const Skeleton(height: 84, width: 84)
-                : ProgressRing(
-                    value: frac,
-                    color: color,
-                    center: Text(
-                      yoy == null ? '—' : fmtPct(yoy),
-                      style: t.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
-                        fontFeatures: tabular,
-                      ),
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 8),
-          if (target != null)
-            Center(
-              child: Text(
-                '${tr('Meta', 'Target')}: ${fmtNum(target, dec: 0)}%',
-                style: t.bodySmall?.copyWith(color: p.muted),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }
@@ -992,36 +849,40 @@ class _FavSkeleton extends StatelessWidget {
 
 class _EventRow extends StatelessWidget {
   final EconomicEvent e;
-  const _EventRow(this.e);
+  final AppState state;
+  const _EventRow(this.e, {required this.state});
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
     final soon = e.date.difference(DateTime.now()).inDays < 7;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          DateTile(e.date),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(e.title, style: t.titleSmall),
-                const SizedBox(height: 2),
-                Text(countryByCode(e.countryCode).name, style: t.bodySmall),
-              ],
+    return InkWell(
+      onTap: () => openCountry(context, state, e.countryCode),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            DateTile(e.date),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.title, style: t.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(countryByCode(e.countryCode).name, style: t.bodySmall),
+                ],
+              ),
             ),
-          ),
-          Text(
-            relativeDays(e.date),
-            style: t.labelMedium?.copyWith(
-              color: soon ? p.warn : p.muted,
-              fontWeight: FontWeight.w600,
+            Text(
+              relativeDays(e.date),
+              style: t.labelMedium?.copyWith(
+                color: soon ? p.warn : p.muted,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

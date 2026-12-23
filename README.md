@@ -17,7 +17,7 @@ La pública es la que sale por defecto, para que el apartado Dólar nunca llegue
 Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una reemplaza a la otra.
 
 ## Pantallas
-- **Inicio:** país favorito, dólar y Bitcoin en vivo y lista de los últimos datos publicados. Ajustes en el ícono ⚙️.
+- **Inicio:** dólar en vivo y dos tarjetas que cada usuario llena con lo que quiera (botón ⇄): inflación anual, inflación mensual o tasa de interés de cualquier país, o un precio del mercado. También trae país favorito y los últimos datos publicados. Tocar un dato abre su detalle; a Mercados solo lleva «Ver todo». Ajustes en el ícono ⚙️.
 - **Mercados** (se actualiza cada 10 segundos mientras la app está abierta):
   - Resumen: Bitcoin (BTC/USD), dólar en Colombia (USD/COP), TRM oficial y Bitcoin en pesos.
   - Acciones: botón "+" y buscador de cualquier acción de Yahoo Finance (también de fuera de EE. UU., en su moneda) y una lista de hasta 10 en vivo, sin clave (por defecto Apple, Microsoft, Nvidia, Amazon, Tesla y Ecopetrol).
