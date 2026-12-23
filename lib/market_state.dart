@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analytics/analytics.dart';
 import 'data/market_api.dart';
+import 'home_tiles.dart';
 import 'i18n.dart';
 
 /// Acciones por defecto (suposición, editable en la app).
@@ -79,6 +80,31 @@ class MarketState extends ChangeNotifier {
     tick();
   }
 
+  /// Las 2 tarjetas de Inicio que el usuario elige (ver [HomeTile]).
+  List<String> homeTiles = List.of(defaultHomeTiles);
+
+  /// Cambia una tarjeta de Inicio ([slot] 0 o 1). Si la otra ya muestra lo
+  /// mismo, se intercambian. [favorite] es el país favorito actual.
+  Future<void> setHomeTile(int slot, String key, String favorite) async {
+    final next = List.of(homeTiles);
+    if (HomeTile.resolve(next[1 - slot], favorite) == key) {
+      next[1 - slot] = next[slot];
+    }
+    next[slot] = key;
+    homeTiles = next;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList(
+      'homeTiles',
+      homeTiles,
+    );
+    tick();
+  }
+
+  Iterable<String> get _homeQuotes => homeTiles
+      .map((k) => HomeTile.parse(k)?.symbol)
+      .nonNulls
+      .where((s) => s != 'USD-COP' && s != 'BTC-USD');
+
   /// Favoritos que no son el dólar ni Bitcoin: se consultan como acciones.
   Iterable<String> get _summaryQuotes =>
       summary.where((s) => s != 'USD-COP' && s != 'BTC-USD');
@@ -102,6 +128,12 @@ class MarketState extends ChangeNotifier {
     symbols = prefs.getStringList('stocks') ?? symbols;
     final sm = prefs.getStringList('summary');
     if (sm != null && sm.length == 2) summary = sm;
+    final ht = prefs.getStringList('homeTiles');
+    if (ht != null &&
+        ht.length == 2 &&
+        ht.every((k) => HomeTile.parse(k) != null)) {
+      homeTiles = ht;
+    }
     notifyListeners();
   }
 
@@ -133,7 +165,12 @@ class MarketState extends ChangeNotifier {
         if (fxStart.isEmpty) fxStart = Map.of(r);
         return Quote('USD-COP', r['COP'] ?? 0, api.clock());
       },
-      for (final s in {...symbols, ..._summaryQuotes, ?detailSymbol})
+      for (final s in {
+        ...symbols,
+        ..._summaryQuotes,
+        ..._homeQuotes,
+        ?detailSymbol,
+      })
         s: () => api.stock(s),
     };
     // La TRM oficial cambia una vez al día: basta con pedirla cada 10 min.
