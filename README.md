@@ -60,7 +60,7 @@ Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una 
 4. Pruebas: `flutter test`
 
 ## Pendiente
-- Newsletter: definir dónde se aloja el feed público y qué servicio de correo maneja las suscripciones; que `newsletter.ts` genere el JSON.
+- Newsletter: definir dónde se aloja el feed público. El envío por correo (suscripción con doble confirmación, envío de cada edición aprobada y baja) ya está escrito en [`servicios/correo-newsletter`](servicios/correo-newsletter/README.md); falta crear las cuentas (Cloudflare y Resend) y un dominio.
 - Para producción con muchos usuarios, conviene un proveedor de datos con licencia (o un servidor propio que cachee) en lugar de Yahoo Finance.
 - Notificaciones push reales (requiere un backend con Firebase Cloud Messaging).
 - Calendario de Banxico, Copom (Brasil), BCCh y BCRP, y fechas de publicación del IPC.
