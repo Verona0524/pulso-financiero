@@ -165,11 +165,11 @@ class _Summary extends StatelessWidget {
         ? fmtNum(v)
         : fx
         ? fmtNum(v, dec: 4)
-        : 'US\$${fmtNum(v)}';
+        : stockMoney(v, q?.currency);
     return _HeroQuote(
       onChange: change,
       badge: SymbolBadge(opt?.$3 ?? key, color: p.accent),
-      title: opt == null ? (stockNames[key] ?? key) : tr(opt.$1, opt.$2),
+      title: opt == null ? (m.nameOf(key) ?? key) : tr(opt.$1, opt.$2),
       subtitle: index
           ? tr('Índice · puntos', 'Index · points')
           : '$key · ${tr('hoy', 'today')}',
@@ -302,7 +302,7 @@ Future<void> _pickFavorite(BuildContext context, MarketState m, int slot) =>
                     Navigator.of(sheet).pop();
                     final s = await showSearch(
                       context: context,
-                      delegate: StockSearchDelegate(m, pick: true),
+                      delegate: StockSearchDelegate(m, mode: SearchMode.pick),
                     );
                     if (s != null) m.setSummary(slot, s);
                   },
@@ -463,6 +463,11 @@ class _Stocks extends StatelessWidget {
   final MarketState m;
   const _Stocks(this.m);
 
+  void _add(BuildContext context) => showSearch(
+    context: context,
+    delegate: StockSearchDelegate(m, mode: SearchMode.add),
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -485,10 +490,7 @@ class _Stocks extends StatelessWidget {
                 Icon(Icons.search_rounded, color: p.muted, size: 20),
                 const SizedBox(width: 10),
                 Text(
-                  tr(
-                    'Buscar cualquier acción de EE. UU.',
-                    'Search any US stock',
-                  ),
+                  tr('Buscar cualquier acción', 'Search any stock'),
                   style: t.bodyMedium?.copyWith(color: p.faint),
                 ),
               ],
@@ -509,6 +511,8 @@ class _Stocks extends StatelessWidget {
                 ),
                 style: t.labelMedium,
               ),
+              const SizedBox(width: 12),
+              _AddButton(onTap: () => _add(context)),
             ],
           ),
         ),
@@ -516,6 +520,23 @@ class _Stocks extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             children: [
+              if (m.symbols.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 28,
+                  ),
+                  child: Text(
+                    tr(
+                      'Tu lista está vacía. Toca el + para escoger hasta '
+                          '$maxStocks acciones.',
+                      'Your list is empty. Tap + to choose up to '
+                          '$maxStocks stocks.',
+                    ),
+                    style: t.bodyMedium?.copyWith(color: p.muted),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               for (var i = 0; i < m.symbols.length; i++) ...[
                 if (i > 0) Divider(indent: 68, color: p.border),
                 Dismissible(
@@ -532,12 +553,14 @@ class _Stocks extends StatelessWidget {
                     badge: SymbolBadge(m.symbols[i]),
                     title: m.symbols[i],
                     subtitle:
-                        stockNames[m.symbols[i]] ??
-                        (m.errors[m.symbols[i]] ??
-                            tr('Acción de EE. UU.', 'US stock')),
+                        m.nameOf(m.symbols[i]) ??
+                        (m.errors[m.symbols[i]] ?? tr('Acción', 'Stock')),
                     price: m.quotes[m.symbols[i]] == null
                         ? null
-                        : 'US\$${fmtNum(m.quotes[m.symbols[i]]!.price)}',
+                        : stockMoney(
+                            m.quotes[m.symbols[i]]!.price,
+                            m.quotes[m.symbols[i]]!.currency,
+                          ),
                     change: m.quotes[m.symbols[i]]?.changePct,
                     history: m.history[m.symbols[i]],
                     onTap: () => openStock(context, m, m.symbols[i]),
@@ -559,6 +582,32 @@ class _Stocks extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
       ],
+    );
+  }
+}
+
+/// Cuadrito con un "+" para escoger las acciones de Mi lista.
+class _AddButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AddButton({required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Tooltip(
+      message: tr('Agregar acciones', 'Add stocks'),
+      child: Material(
+        color: p.accent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: const ValueKey('add-stock'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: const SizedBox.square(
+            dimension: 44,
+            child: Icon(Icons.add_rounded, color: Colors.white, size: 26),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -630,9 +679,14 @@ class _QuoteRow extends StatelessWidget {
                 children: [
                   price == null
                       ? const Skeleton(height: 14, width: 70)
-                      : Text(
-                          price!,
-                          style: t.titleSmall?.copyWith(fontFeatures: tabular),
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            price!,
+                            style: t.titleSmall?.copyWith(
+                              fontFeatures: tabular,
+                            ),
+                          ),
                         ),
                   const SizedBox(height: 4),
                   ChangePill(change, compact: true),
@@ -665,14 +719,23 @@ void openStock(
       .then((_) => m.openDetail(null));
 }
 
+/// Qué pasa al tocar un resultado del buscador de acciones.
+enum SearchMode {
+  /// Abre el detalle.
+  open,
+
+  /// Devuelve el símbolo (para elegir un favorito).
+  pick,
+
+  /// Agrega o quita la acción de Mi lista sin cerrar el buscador.
+  add,
+}
+
 class StockSearchDelegate extends SearchDelegate<String?> {
   final MarketState m;
-
-  /// true: al tocar un resultado se devuelve el símbolo (para elegir un
-  /// favorito) en vez de abrir el detalle.
-  final bool pick;
+  final SearchMode mode;
   Timer? _debounce;
-  StockSearchDelegate(this.m, {this.pick = false})
+  StockSearchDelegate(this.m, {this.mode = SearchMode.open})
     : super(
         searchFieldLabel: tr(
           'Ej: Apple, NVDA, Coca-Cola',
@@ -709,22 +772,53 @@ class StockSearchDelegate extends SearchDelegate<String?> {
   Widget buildResults(BuildContext context) => _results(context);
 
   @override
-  Widget buildSuggestions(BuildContext context) =>
-      query.trim().isEmpty ? const SizedBox.shrink() : _results(context);
+  Widget buildSuggestions(BuildContext context) {
+    if (query.trim().isNotEmpty) return _results(context);
+    if (mode != SearchMode.add) return const SizedBox.shrink();
+    // Sin escribir nada: lo que ya está en la lista y algunas conocidas.
+    return _matches(context, [
+      for (final s in {...m.symbols, ...stockNames.keys})
+        StockMatch(
+          s,
+          m.nameOf(s) ?? '',
+          '',
+          exchange: s.endsWith('.CL') ? 'BVC' : null,
+        ),
+    ]);
+  }
 
-  Widget _results(BuildContext context) {
+  // La búsqueda en curso se conserva mientras no cambie el texto, para no
+  // repetirla cada vez que se redibuja la pantalla.
+  String? _lastQuery;
+  Future<List<StockMatch>>? _search;
+
+  Future<List<StockMatch>> _searchFor(String q) {
+    if (q == _lastQuery && _search != null) return _search!;
+    _lastQuery = q;
     _debounce?.cancel();
     final completer = Completer<List<StockMatch>>();
-    final q = query.trim();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       m.api
           .searchStocks(q)
-          .then(completer.complete, onError: completer.completeError);
+          .then(
+            completer.complete,
+            onError: (Object e) {
+              if (_lastQuery == q) _lastQuery = null; // permite reintentar
+              completer.completeError(e);
+            },
+          );
     });
+    return _search = completer.future;
+  }
+
+  Widget _results(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return FutureBuilder<List<StockMatch>>(
-      future: completer.future,
+      future: _searchFor(query.trim()),
       builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
         if (snap.hasError) {
           return Center(
             child: Text(
@@ -732,10 +826,13 @@ class StockSearchDelegate extends SearchDelegate<String?> {
             ),
           );
         }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final list = snap.data!;
+        // Los de Yahoo primero; luego los conocidos que Yahoo no encontró.
+        final found = {for (final r in snap.data!) r.symbol};
+        final list = [
+          ...snap.data!,
+          for (final r in knownStocks(query))
+            if (!found.contains(r.symbol)) r,
+        ];
         if (list.isEmpty) {
           return Center(
             child: Text(
@@ -744,22 +841,107 @@ class StockSearchDelegate extends SearchDelegate<String?> {
             ),
           );
         }
-        return ListView(
-          children: [
-            for (final r in list)
-              ListTile(
-                leading: SymbolBadge(r.symbol),
-                title: Text(r.symbol, style: t.titleSmall),
-                subtitle: Text(r.name, style: t.bodySmall),
-                trailing: Text(r.type, style: t.labelSmall),
-                onTap: () => pick
-                    ? close(context, r.symbol)
-                    : openStock(context, m, r.symbol, name: r.name),
-              ),
-          ],
-        );
+        return _matches(context, list);
       },
     );
+  }
+
+  Widget _matches(BuildContext context, List<StockMatch> list) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    if (mode != SearchMode.add) {
+      return ListView(
+        children: [
+          for (final r in list)
+            _tile(
+              context,
+              r,
+              trailing: Text(r.type, style: t.labelSmall),
+              onTap: () => mode == SearchMode.pick
+                  ? close(context, r.symbol)
+                  : openStock(context, m, r.symbol, name: r.name),
+            ),
+        ],
+      );
+    }
+    return ListenableBuilder(
+      listenable: m,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              m.listFull
+                  ? tr(
+                      'Tu lista está completa: ${m.symbols.length} de '
+                          '$maxStocks. Quita una para agregar otra.',
+                      'Your list is full: ${m.symbols.length} of '
+                          '$maxStocks. Remove one to add another.',
+                    )
+                  : tr(
+                      'Toca las acciones que quieras seguir · '
+                          '${m.symbols.length} de $maxStocks',
+                      'Tap the stocks you want to follow · '
+                          '${m.symbols.length} of $maxStocks',
+                    ),
+              style: t.bodySmall?.copyWith(
+                color: m.listFull ? p.accent : p.muted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final r in list)
+                  _tile(
+                    context,
+                    r,
+                    trailing: m.symbols.contains(r.symbol)
+                        ? Icon(Icons.check_box_rounded, color: p.accent)
+                        : Icon(
+                            Icons.add_box_outlined,
+                            color: m.listFull ? p.faint : p.text,
+                          ),
+                    onTap: () => _toggle(context, r),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    StockMatch r, {
+    required Widget trailing,
+    required VoidCallback onTap,
+  }) {
+    final t = Theme.of(context).textTheme;
+    final ex = r.exchange;
+    return ListTile(
+      key: ValueKey('match-${r.symbol}'),
+      leading: SymbolBadge(r.symbol),
+      title: Text(r.symbol, style: t.titleSmall),
+      subtitle: Text(
+        ex == null || ex.isEmpty ? r.name : '${r.name} · $ex',
+        style: t.bodySmall,
+      ),
+      trailing: trailing,
+      onTap: onTap,
+    );
+  }
+
+  Future<void> _toggle(BuildContext context, StockMatch r) async {
+    if (m.symbols.contains(r.symbol)) return m.removeSymbol(r.symbol);
+    final messenger = ScaffoldMessenger.of(context);
+    final msg = await m.addSymbol(r.symbol, name: r.name);
+    if (msg == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
   }
 }
 

@@ -16,6 +16,16 @@ class Quote {
   /// los da.
   final List<double> intraday;
 
+  /// Solo acciones: nombre, moneda y bolsa donde cotiza, y datos del día.
+  final String? name, currency, exchange;
+  final double? dayHigh, dayLow, yearHigh, yearLow, volume;
+
+  /// Sesión de hoy en su bolsa. null si la fuente no la da.
+  final DateTime? opens, closes;
+
+  /// Cotiza en Nueva York (horario conocido por [marketStatus]).
+  final bool newYork;
+
   /// De dónde salió el precio (ej. "Yahoo Finance"), si hace falta decirlo.
   final String source;
   const Quote(
@@ -25,6 +35,17 @@ class Quote {
     this.changePct,
     this.prevClose,
     this.intraday = const [],
+    this.name,
+    this.currency,
+    this.exchange,
+    this.dayHigh,
+    this.dayLow,
+    this.yearHigh,
+    this.yearLow,
+    this.volume,
+    this.opens,
+    this.closes,
+    this.newYork = true,
     this.source = '',
   });
 }
@@ -46,7 +67,7 @@ class MarketException implements Exception {
 /// Fuentes de precios en vivo.
 ///  - Coinbase (sin clave): Bitcoin en USD, forex y USD/COP de respaldo.
 ///    https://docs.cdp.coinbase.com/coinbase-app/track-apis/prices
-///  - Yahoo Finance (sin clave): USD/COP, acciones de EE. UU. y buscador. No es una
+///  - Yahoo Finance (sin clave): USD/COP, acciones de cualquier bolsa y buscador. No es una
 ///    API oficial: puede limitar consultas o cambiar sin aviso.
 ///  - datos.gov.co (sin clave): TRM oficial del día (Superfinanciera).
 ///  - Históricos por hora (sin clave): velas de 1 hora de Coinbase Exchange
@@ -176,6 +197,13 @@ class MarketApi {
         (meta['previousClose'] as num?)?.toDouble() ??
         (meta['chartPreviousClose'] as num?)?.toDouble();
     final t = (meta['regularMarketTime'] as num?)?.toInt();
+    double? n(String k) => (meta[k] as num?)?.toDouble();
+    final session = (meta['currentTradingPeriod'] as Map?)?['regular'] as Map?;
+    DateTime? at(String k) {
+      final s = (session?[k] as num?)?.toInt();
+      return s == null ? null : DateTime.fromMillisecondsSinceEpoch(s * 1000);
+    }
+
     return Quote(
       symbol,
       c,
@@ -183,6 +211,19 @@ class MarketApi {
       changePct: pc == null || pc == 0 ? null : (c / pc - 1) * 100,
       prevClose: pc,
       intraday: valid,
+      name: (meta['longName'] ?? meta['shortName']) as String?,
+      currency: meta['currency'] as String?,
+      exchange: (meta['fullExchangeName'] ?? meta['exchangeName']) as String?,
+      dayHigh: n('regularMarketDayHigh'),
+      dayLow: n('regularMarketDayLow'),
+      yearHigh: n('fiftyTwoWeekHigh'),
+      yearLow: n('fiftyTwoWeekLow'),
+      volume: n('regularMarketVolume'),
+      opens: at('start'),
+      closes: at('end'),
+      // La zona horaria no sirve: la bolsa de Colombia también viene como
+      // America/New_York. Fuera de EE. UU. el símbolo lleva la bolsa.
+      newYork: !symbol.contains('.'),
     );
   }
 
@@ -281,13 +322,14 @@ class MarketApi {
     ];
   }
 
-  /// Busca acciones de EE. UU. por nombre o símbolo, sin clave.
+  /// Busca acciones y ETF de cualquier bolsa por nombre o símbolo, sin clave.
+  /// Fuera de EE. UU. el símbolo lleva la bolsa: ECOPETROL.CL, PETR4.SA.
   Future<List<StockMatch>> searchStocks(String query) async {
     final res = await _client
         .get(
           Uri.https('query1.finance.yahoo.com', '/v1/finance/search', {
             'q': query,
-            'quotesCount': '15',
+            'quotesCount': '25',
             'newsCount': '0',
           }),
           headers: {'User-Agent': 'Mozilla/5.0'},
@@ -302,12 +344,12 @@ class MarketApi {
     return [
       for (final r in list.whereType<Map>())
         if ((r['symbol'] as String? ?? '').isNotEmpty &&
-            !(r['symbol'] as String).contains('.') &&
             types.containsKey(r['quoteType']))
           StockMatch(
             r['symbol'] as String,
             ((r['longname'] ?? r['shortname'] ?? '') as String).trim(),
             types[r['quoteType']]!,
+            exchange: r['exchDisp'] as String?,
           ),
     ];
   }
@@ -340,7 +382,8 @@ enum ChartRange {
 
 class StockMatch {
   final String symbol, name, type;
-  const StockMatch(this.symbol, this.name, this.type);
+  final String? exchange;
+  const StockMatch(this.symbol, this.name, this.type, {this.exchange});
 }
 
 /// Un par de divisas expresado con el dólar.

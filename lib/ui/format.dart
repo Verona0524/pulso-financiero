@@ -17,6 +17,18 @@ String fmtNum(double v, {int dec = 2}) {
 /// Decimales razonables según el tamaño del precio.
 String fmtPrice(double v) => fmtNum(v, dec: v >= 1000 ? 2 : (v >= 10 ? 2 : 4));
 
+/// Precio con la moneda en la que cotiza: "US$11,42", "€98,10",
+/// "COP 2.150,00". Yahoo da Londres en peniques ("GBp") y se deja así.
+String stockMoney(double v, [String? currency]) {
+  final sym = switch (currency ?? 'USD') {
+    'USD' => r'US$',
+    'EUR' => '€',
+    'GBP' => '£',
+    final c => '$c ',
+  };
+  return '$sym${fmtNum(v)}';
+}
+
 const _wd = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const _wdLong = [
   'lunes',

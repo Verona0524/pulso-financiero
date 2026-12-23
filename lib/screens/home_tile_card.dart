@@ -12,7 +12,7 @@ import '../ui/kit.dart';
 import '../ui/motion.dart';
 import '../ui/theme.dart';
 import 'home_screen.dart' show openCountry;
-import 'markets_screen.dart' show StockSearchDelegate;
+import 'markets_screen.dart' show SearchMode, StockSearchDelegate;
 
 /// Meta de inflación de cada banco central (punto medio del rango).
 const inflationTargets = {
@@ -57,7 +57,7 @@ class HomeTileCard extends StatelessWidget {
       final Widget body;
       if (metric == null) {
         final inst = Instrument(tile.symbol!);
-        title = inst.name ?? inst.symbol;
+        title = inst.name ?? market.nameOf(inst.symbol) ?? inst.symbol;
         onTap = () => onOpenQuote(inst.symbol);
         body = _quote(context, inst);
       } else {
@@ -144,7 +144,11 @@ class HomeTileCard extends StatelessWidget {
     return _ValueBody(
       value: q?.price,
       missing: failed,
-      format: (v) => inst.format(v, dec: key == 'BTC-USD' ? 0 : null),
+      format: (v) => inst.format(
+        v,
+        dec: key == 'BTC-USD' ? 0 : null,
+        currency: q?.currency,
+      ),
       note: failed
           ? Text(
               tr('Sin conexión con la fuente', 'Source not responding'),
@@ -420,7 +424,7 @@ class _TilePickerState extends State<_TilePicker> {
             // Una acción elegida antes con el buscador también sale marcada.
             if (HomeTile.parse(current)?.symbol case final s?
                 when !summaryOptions.containsKey(s))
-              option(s, SymbolBadge(s), Instrument(s).name ?? s),
+              option(s, SymbolBadge(s), widget.market.nameOf(s) ?? s),
             for (final e in summaryOptions.entries)
               option(
                 e.key,
@@ -438,7 +442,10 @@ class _TilePickerState extends State<_TilePicker> {
                 Navigator.of(context).pop();
                 final s = await showSearch(
                   context: widget.page,
-                  delegate: StockSearchDelegate(widget.market, pick: true),
+                  delegate: StockSearchDelegate(
+                    widget.market,
+                    mode: SearchMode.pick,
+                  ),
                 );
                 if (s != null) _set(s);
               },

@@ -37,14 +37,16 @@ class Instrument {
     if (isFx) return '${_pair(symbol)} · ${tr('moneda', 'currency')}';
     if (isFuture) return tr('Materia prima', 'Commodity');
     if (isCrypto) return tr('Criptomoneda', 'Cryptocurrency');
-    return tr('Acción de EE. UU.', 'US stock');
+    return tr('Acción', 'Stock');
   }
 
   static String _pair(String s) =>
       s.length == 8 ? '${s.substring(0, 3)}/${s.substring(3, 6)}' : s;
 
-  /// Precio con su unidad: puntos, pesos, tipo de cambio o dólares.
-  String format(double v, {int? dec}) {
+  /// Precio con su unidad: puntos, pesos, tipo de cambio o, en las acciones,
+  /// la [currency] en la que cotizan.
+  String format(double v, {int? dec, String? currency}) {
+    if (isStock) return stockMoney(v, currency);
     if (isIndex) return fmtNum(v, dec: dec ?? 2);
     if (isFx) return fmtNum(v, dec: dec ?? 4);
     if (isDollar) return '\$${fmtNum(v, dec: dec ?? 2)}';

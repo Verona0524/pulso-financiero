@@ -48,8 +48,6 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
     _ => '${cap(monthShort(d))} ${d.year}',
   };
 
-  String _price(double v) => _inst.isStock ? '\$${fmtNum(v)}' : _inst.format(v);
-
   @override
   Widget build(BuildContext context) {
     final m = widget.m;
@@ -60,11 +58,13 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
         final q = m.quotes[symbol];
         final t = Theme.of(context).textTheme;
         final p = context.pal;
+        final inList = m.symbols.contains(symbol);
+        final name = widget.name ?? _inst.name ?? m.nameOf(symbol);
+        String money(double v) => _inst.format(v, currency: q?.currency);
+        String plain(double v) => fmtNum(v, dec: _inst.isFx ? 4 : 2);
         final source = symbol == 'BTC-USD'
             ? tr('Coinbase y Yahoo Finance', 'Coinbase and Yahoo Finance')
             : 'Yahoo Finance';
-        final inList = m.symbols.contains(symbol);
-        final name = widget.name ?? _inst.name;
         return Scaffold(
           appBar: AppBar(),
           body: ContentWidth(
@@ -143,11 +143,15 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                         children: [
                           last == null
                               ? const Skeleton(height: 44, width: 200)
-                              : Text(
-                                  _price(last),
-                                  style: t.displayMedium?.copyWith(
-                                    fontFeatures: tabular,
-                                    letterSpacing: -1.2,
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    money(last),
+                                    style: t.displayMedium?.copyWith(
+                                      fontFeatures: tabular,
+                                      letterSpacing: -1.2,
+                                    ),
                                   ),
                                 ),
                           const SizedBox(height: 6),
@@ -161,7 +165,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                 children: [
                                   TextSpan(
                                     text:
-                                        '${diff < 0 ? '−' : '+'} ${_price(diff.abs())}  ',
+                                        '${diff < 0 ? '−' : '+'} ${money(diff.abs())}  ',
                                   ),
                                   TextSpan(
                                     text:
@@ -184,7 +188,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                           if (_inst.isStock || _inst.isIndex) ...[
                             const SizedBox(height: 4),
                             Text(
-                              marketStatus(m.api.clock()),
+                              stockMarketStatus(q, m.api.clock()),
                               style: t.bodySmall,
                             ),
                           ],
@@ -201,8 +205,8 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                               pts,
                               reference: ref,
                               color: c,
-                              format: (v) => fmtNum(v, dec: _inst.isFx ? 4 : 2),
-                              tooltip: (d, v) => '${_tooltip(d)}\n${_price(v)}',
+                              format: plain,
+                              tooltip: (d, v) => '${_tooltip(d)}\n${money(v)}',
                             )
                           : Center(
                               child: snap.hasError
@@ -257,20 +261,35 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                           if (symbol != 'BTC-USD')
                             _DataRow(
                               tr('Cierre anterior', 'Previous close'),
-                              q?.prevClose == null
-                                  ? '—'
-                                  : _price(q!.prevClose!),
+                              q?.prevClose == null ? '—' : money(q!.prevClose!),
                             ),
                           if (pts.length >= 2) ...[
                             _DataRow(
                               tr('Máximo del periodo', 'Period high'),
-                              _price(pts.map((e) => e.price).reduce(math.max)),
+                              money(pts.map((e) => e.price).reduce(math.max)),
                             ),
                             _DataRow(
                               tr('Mínimo del periodo', 'Period low'),
-                              _price(pts.map((e) => e.price).reduce(math.min)),
+                              money(pts.map((e) => e.price).reduce(math.min)),
                             ),
                           ],
+                          if (q?.dayLow != null && q?.dayHigh != null)
+                            _DataRow(
+                              tr('Rango de hoy', 'Day range'),
+                              '${money(q!.dayLow!)} – ${plain(q.dayHigh!)}',
+                            ),
+                          if (q?.yearLow != null && q?.yearHigh != null)
+                            _DataRow(
+                              tr('Rango de 52 semanas', '52-week range'),
+                              '${money(q!.yearLow!)} – ${plain(q.yearHigh!)}',
+                            ),
+                          if ((q?.volume ?? 0) > 0)
+                            _DataRow(
+                              tr('Volumen', 'Volume'),
+                              fmtNum(q!.volume!, dec: 0),
+                            ),
+                          if (_inst.isStock && q?.exchange != null)
+                            _DataRow(tr('Bolsa', 'Exchange'), q!.exchange!),
                           _DataRow(
                             tr('Actualizado', 'Updated'),
                             hhmmss(m.lastUpdate ?? DateTime.now()),
@@ -316,7 +335,10 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                               if (inList) {
                                 await m.removeSymbol(symbol);
                               } else {
-                                final msg = await m.addSymbol(symbol);
+                                final msg = await m.addSymbol(
+                                  symbol,
+                                  name: name,
+                                );
                                 if (msg != null && context.mounted) {
                                   ScaffoldMessenger.of(
                                     context,
@@ -344,6 +366,19 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
       },
     );
   }
+}
+
+/// Estado del mercado de una acción. Fuera de Nueva York usa la sesión de hoy
+/// que da la fuente, sin prometer cuándo vuelve a abrir.
+String stockMarketStatus(Quote? q, DateTime now) {
+  if (q == null || q.newYork) return marketStatus(now);
+  final where = q.exchange == null ? '' : ' · ${q.exchange}';
+  final a = q.opens, b = q.closes;
+  if (a == null || b == null) return q.exchange ?? '';
+  final open = !now.isBefore(a) && now.isBefore(b);
+  return open
+      ? tr('Mercado abierto$where', 'Market open$where')
+      : tr('Mercado cerrado$where', 'Market closed$where');
 }
 
 /// "Mercado abierto" o "Mercado cerrado. Abre …" (bolsa de Nueva York,

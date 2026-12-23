@@ -300,6 +300,23 @@ http.Client fakeMarkets() => MockClient((req) async {
       200,
     );
   }
+  if (u.contains('/v1/finance/search')) {
+    Map<String, String> r(String s, String n, String e) => {
+      'symbol': s,
+      'longname': n,
+      'exchDisp': e,
+      'quoteType': 'EQUITY',
+    };
+    return http.Response(
+      jsonEncode({
+        'quotes': [
+          r('EC', 'Ecopetrol S.A.', 'NYSE'),
+          r('ECOPETROL.CL', 'Ecopetrol S.A.', 'Colombia'),
+        ],
+      }),
+      200,
+    );
+  }
   return http.Response('', 404);
 });
 
@@ -457,6 +474,41 @@ void main() {
       then: () async {
         await t.tap(find.text('Acciones'));
         await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
+  testWidgets(
+    'escoger acciones',
+    (t) => shot(
+      t,
+      '33_escoger_acciones',
+      phone,
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.byKey(const ValueKey('add-stock')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    ),
+  );
+  testWidgets(
+    'buscar acciones',
+    (t) => shot(
+      t,
+      '34_buscar_acciones',
+      phone,
+      tab: 1,
+      then: () async {
+        await t.tap(find.text('Acciones'));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.byKey(const ValueKey('add-stock')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        await t.enterText(find.byType(TextField), 'ecopetrol');
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump();
       },
     ),
   );
