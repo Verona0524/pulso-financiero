@@ -25,6 +25,30 @@ class AppState extends ChangeNotifier {
   Map<String, CountrySnapshot> data = {};
   bool loading = false;
   List<String> errors = [];
+
+  /// Fecha de los datos más viejos que se están mostrando.
+  DateTime? get dataDate => data.isEmpty
+      ? null
+      : data.values
+            .map((s) => s.fetchedAt)
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+
+  /// Aviso en palabras sencillas cuando una fuente falla, sin detalles
+  /// técnicos (esos quedan en [errors]).
+  String get errorNote {
+    final d = dataDate;
+    if (d == null) {
+      return tr(
+        'La fuente no responde en este momento. Prueba más tarde.',
+        'The source isn\'t responding right now. Try again later.',
+      );
+    }
+    return tr(
+      'Son del ${d.day} de ${monthLong(d)} de ${d.year}. La fuente no responde ahora.',
+      'From ${monthLong(d)} ${d.day}, ${d.year}. The source isn\'t responding.',
+    );
+  }
+
   String favorite = 'CO';
   Set<String> alertCountries = {for (final c in countries) c.code};
   bool alertRates = true;

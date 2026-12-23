@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../analytics/analytics.dart';
@@ -21,9 +22,53 @@ class DataRepository {
     : api = api ?? BisApi(),
       official = official ?? OfficialApi();
 
+  /// Datos de respaldo que vienen dentro de la app (tool/respaldo_bis.py).
+  static const _backupAsset = 'assets/respaldo/paises.json';
+
+  /// Lo último que se descargó. Si falta un país, o si el respaldo de la app
+  /// es más nuevo, usa el respaldo: así nunca queda la pantalla vacía.
   Future<Map<String, CountrySnapshot>> loadCached() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_cacheKey);
+    final saved = _decode(prefs.getString(_cacheKey));
+    var backup = <String, CountrySnapshot>{};
+    try {
+      backup = _decode(await rootBundle.loadString(_backupAsset));
+    } catch (_) {
+      // Sin respaldo, la app sigue con lo que haya guardado.
+    }
+    return {
+      for (final c in countries)
+        if (_newest(saved[c.code], backup[c.code]) case final s?)
+          c.code: identical(s, backup[c.code]) ? _withReleases(s) : s,
+    };
+  }
+
+  static CountrySnapshot? _newest(CountrySnapshot? a, CountrySnapshot? b) {
+    if (a == null || b == null) return a ?? b;
+    return b.fetchedAt.isAfter(a.fetchedAt) ? b : a;
+  }
+
+  /// Agrega al respaldo los comunicados oficiales que trae la app.
+  static CountrySnapshot _withReleases(CountrySnapshot s) {
+    final (yoy, mom, source) = _mergeReleases(
+      s.country.code,
+      s.inflationYoY,
+      s.inflationMoM,
+      s.inflationSource,
+    );
+    return CountrySnapshot(
+      country: s.country,
+      policyRate: s.policyRate,
+      latestPolicyRate: s.latestPolicyRate,
+      inflationYoY: yoy,
+      inflationMoM: mom,
+      rateChanges: s.rateChanges,
+      inflationSource: source,
+      fetchedAt: s.fetchedAt,
+    );
+  }
+
+  static Map<String, CountrySnapshot> _decode(String? raw) {
     if (raw == null) return {};
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
@@ -52,16 +97,36 @@ class DataRepository {
     }
   }
 
-  Future<CountrySnapshot> fetchCountry(Country c) async {
+  /// Descarga un país. Si una serie falla, conserva la de [prev]; si no hay
+  /// de dónde sacarla, lanza el error. En [failed] anota qué series fallaron.
+  Future<CountrySnapshot> fetchCountry(
+    Country c, {
+    CountrySnapshot? prev,
+    List<Object>? failed,
+  }) async {
+    Future<List<Observation>?> tryGet(Future<List<Observation>> f) async {
+      try {
+        return await f;
+      } catch (e) {
+        if (prev == null) rethrow;
+        failed?.add(e);
+        return null;
+      }
+    }
+
     final results = await Future.wait([
-      api.policyRateMonthly(c.code),
-      api.policyRateDaily(c.code).catchError((_) => <Observation>[]),
-      api.inflationYoY(c.code),
-      api.cpiIndex(c.code),
+      tryGet(api.policyRateMonthly(c.code)),
+      api
+          .policyRateDaily(c.code)
+          .then<List<Observation>?>((l) => l)
+          .catchError((_) => null),
+      tryGet(api.inflationYoY(c.code)),
+      tryGet(api.cpiIndex(c.code)),
     ]);
-    var yoy = results[2];
-    var mom = monthOverMonth(results[3]);
-    var source = 'BIS';
+    final index = results[3];
+    var yoy = results[2] ?? prev!.inflationYoY;
+    var mom = index == null ? prev!.inflationMoM : monthOverMonth(index);
+    var source = results[2] == null ? prev!.inflationSource : 'BIS';
 
     // 1) API oficial de la entidad (EE. UU., Brasil, Perú): dato del mismo día.
     try {
@@ -77,7 +142,42 @@ class DataRepository {
     }
 
     // 2) Últimos comunicados oficiales guardados en la app.
-    for (final r in latestReleases.where((r) => r.countryCode == c.code)) {
+    (yoy, mom, source) = _mergeReleases(c.code, yoy, mom, source);
+
+    final rates = results[0] ?? prev!.policyRate;
+    // Sin la serie diaria se conserva la anterior, salvo que la mensual ya
+    // traiga un mes más nuevo.
+    final oldDay = prev?.latestPolicyRate;
+    final keepDaily =
+        results[1] == null &&
+        oldDay != null &&
+        (rates.isEmpty ||
+            !monthKey(rates.last.date).isAfter(monthKey(oldDay.date)));
+    final daily = results[1] ?? const <Observation>[];
+    return CountrySnapshot(
+      country: c,
+      policyRate: rates,
+      latestPolicyRate: keepDaily
+          ? oldDay
+          : (daily.isEmpty ? null : daily.last),
+      inflationYoY: yoy,
+      inflationMoM: mom,
+      rateChanges: keepDaily ? prev!.rateChanges : rateChangesFrom(daily),
+      inflationSource: source,
+      // Si algo quedó sin actualizar, conserva la fecha de los datos viejos.
+      fetchedAt: results[0] == null || results[2] == null || index == null
+          ? prev!.fetchedAt
+          : DateTime.now(),
+    );
+  }
+
+  static (List<Observation>, List<Observation>, String) _mergeReleases(
+    String code,
+    List<Observation> yoy,
+    List<Observation> mom,
+    String source,
+  ) {
+    for (final r in latestReleases.where((r) => r.countryCode == code)) {
       if (r.yoy != null) {
         yoy = mergeMonthly(yoy, [Observation(r.month, r.yoy!)]);
       }
@@ -88,18 +188,7 @@ class DataRepository {
         source = r.agency;
       }
     }
-
-    final daily = results[1];
-    return CountrySnapshot(
-      country: c,
-      policyRate: results[0],
-      latestPolicyRate: daily.isEmpty ? null : daily.last,
-      inflationYoY: yoy,
-      inflationMoM: mom,
-      rateChanges: rateChangesFrom(daily),
-      inflationSource: source,
-      fetchedAt: DateTime.now(),
-    );
+    return (yoy, mom, source);
   }
 
   /// Actualiza todos los países. Si alguno falla, conserva el dato en caché.
@@ -108,10 +197,20 @@ class DataRepository {
   ) async {
     final next = Map<String, CountrySnapshot>.from(current);
     final errors = <String>[];
+    api.reset();
     await Future.wait(
       countries.map((c) async {
         try {
-          next[c.code] = await fetchCountry(c);
+          final failed = <Object>[];
+          next[c.code] = await fetchCountry(
+            c,
+            prev: current[c.code],
+            failed: failed,
+          );
+          if (failed.isNotEmpty) {
+            errors.add('${c.name}: ${failed.first}');
+            Analytics.sourceError('bis_${c.code.toLowerCase()}', failed.first);
+          }
         } catch (e) {
           errors.add('${c.name}: $e');
           Analytics.sourceError('bis_${c.code.toLowerCase()}', e);

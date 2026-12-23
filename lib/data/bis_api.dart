@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
@@ -13,7 +15,25 @@ class BisApi {
   static const _base = 'https://stats.bis.org/api/v1/data';
   final http.Client _client;
 
-  BisApi([http.Client? client]) : _client = client ?? http.Client();
+  /// Esperas entre reintentos cuando el BIS está saturado o caído.
+  final List<Duration> retryWaits;
+
+  /// Consultas a la vez como máximo, para no saturar al BIS.
+  static const maxParallel = 4;
+  int _active = 0;
+  final _queue = <Completer<void>>[];
+
+  /// Series seguidas que fallaron con todos sus reintentos. Con dos se da por
+  /// caído el BIS y no se insiste con las demás hasta la próxima actualización.
+  int _failures = 0;
+
+  BisApi([
+    http.Client? client,
+    this.retryWaits = const [Duration(seconds: 1), Duration(seconds: 3)],
+  ]) : _client = client ?? http.Client();
+
+  /// Se llama al empezar cada actualización.
+  void reset() => _failures = 0;
 
   Future<List<Observation>> fetch(
     String flow,
@@ -23,19 +43,62 @@ class BisApi {
     final uri = Uri.parse(
       '$_base/$flow/$key/all?lastNObservations=$lastN&detail=dataonly&format=csv',
     );
-    final res = await _client
-        .get(
-          uri,
-          headers: {
-            'Accept': 'application/vnd.sdmx.data+csv;version=1.0.0, text/csv',
-          },
-        )
-        .timeout(const Duration(seconds: 25));
+    final res = await _get(uri, '$flow/$key');
     if (res.statusCode == 404) return const []; // Serie sin datos
     if (res.statusCode != 200) {
       throw BisException('BIS respondió ${res.statusCode} para $flow/$key');
     }
     return parseSdmx(res.body);
+  }
+
+  /// Pide [uri] por turnos y reintenta los fallos pasajeros (sin respuesta,
+  /// 429 o 5xx).
+  Future<http.Response> _get(Uri uri, String serie) async {
+    if (_active >= maxParallel) {
+      final turn = Completer<void>();
+      _queue.add(turn);
+      await turn.future; // Quien termina cede su turno
+    } else {
+      _active++;
+    }
+    try {
+      for (var i = 0; ; i++) {
+        if (_failures >= 2) throw BisException('BIS no disponible: $serie');
+        final last = i >= retryWaits.length;
+        try {
+          final res = await _client
+              .get(
+                uri,
+                headers: {
+                  'Accept':
+                      'application/vnd.sdmx.data+csv;version=1.0.0, text/csv',
+                },
+              )
+              .timeout(const Duration(seconds: 25));
+          final passing = res.statusCode == 429 || res.statusCode >= 500;
+          if (!passing) {
+            _failures = 0;
+            return res;
+          }
+          if (last) {
+            _failures++;
+            return res;
+          }
+        } catch (_) {
+          if (last) {
+            _failures++;
+            rethrow;
+          }
+        }
+        await Future<void>.delayed(retryWaits[i]);
+      }
+    } finally {
+      if (_queue.isEmpty) {
+        _active--;
+      } else {
+        _queue.removeAt(0).complete();
+      }
+    }
   }
 
   Future<List<Observation>> policyRateMonthly(String cc) =>
