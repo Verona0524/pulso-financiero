@@ -22,7 +22,46 @@ const stockNames = {
   'EC': 'Ecopetrol (ADR)',
   'CIB': 'Bancolombia (ADR)',
   'AVAL': 'Grupo Aval (ADR)',
+  // Bolsa de Colombia (en pesos).
+  'ECOPETROL.CL': 'Ecopetrol',
+  'CIBEST.CL': 'Bancolombia (Grupo Cibest)',
+  'ISA.CL': 'ISA',
+  'GEB.CL': 'Grupo Energía Bogotá',
+  'GRUPOSURA.CL': 'Grupo Sura',
+  'GRUPOARGOS.CL': 'Grupo Argos',
+  'CEMARGOS.CL': 'Cementos Argos',
+  'PFAVAL.CL': 'Grupo Aval (preferencial)',
+  'PFDAVIGRP.CL': 'Davivienda (preferencial)',
+  'CELSIA.CL': 'Celsia',
+  'EXITO.CL': 'Grupo Éxito',
+  'TERPEL.CL': 'Terpel',
 };
+
+/// Acciones de [stockNames] cuyo nombre o símbolo contiene todas las palabras
+/// de [query]. El buscador de Yahoo no encuentra algunas por el nombre que
+/// usa la gente ("Bancolombia", "Grupo Sura").
+List<StockMatch> knownStocks(String query) {
+  String plain(String s) {
+    var r = s.toLowerCase();
+    const from = 'áéíóúüñ', to = 'aeiouun';
+    for (var i = 0; i < from.length; i++) {
+      r = r.replaceAll(from[i], to[i]);
+    }
+    return r;
+  }
+
+  final words = plain(query).split(' ').where((w) => w.isNotEmpty);
+  return [
+    for (final MapEntry(key: s, value: name) in stockNames.entries)
+      if (words.every((w) => plain('$s $name').contains(w)))
+        StockMatch(
+          s,
+          name,
+          tr('Acción', 'Stock'),
+          exchange: s.endsWith('.CL') ? 'BVC' : null,
+        ),
+  ];
+}
 
 /// Opciones para los 2 favoritos del Resumen de Mercados: dólar, Bitcoin,
 /// índices y materias primas (símbolos de Yahoo Finance). También se puede
@@ -42,7 +81,7 @@ const summaryOptions = <String, (String es, String en, String badge)>{
 
 /// Acciones en la lista en vivo (una consulta por acción cada 10 s). La
 /// fuente no pide clave, pero conviene no saturarla.
-const maxStocks = 20;
+const maxStocks = 10;
 
 /// Cambio entre dos precios: en dinero y en porcentaje, siempre calculados
 /// desde el mismo punto de partida.
@@ -95,6 +134,16 @@ class MarketState extends ChangeNotifier {
   DateTime? lastUpdate;
   Timer? _timer;
   bool _busy = false;
+  bool _again = false; // Se agregó una acción durante una consulta
+
+  /// Nombres que dio el buscador, mientras llega la cotización.
+  final Map<String, String> _names = {};
+
+  /// Nombre legible de una acción; null si aún no se conoce.
+  String? nameOf(String symbol) =>
+      stockNames[symbol] ?? quotes[symbol]?.name ?? _names[symbol];
+
+  bool get listFull => symbols.length >= maxStocks;
   DateTime? _trmFetched;
 
   Future<void> init() async {
@@ -182,6 +231,10 @@ class MarketState extends ChangeNotifier {
     lastUpdate = api.clock();
     _busy = false;
     notifyListeners();
+    if (_again) {
+      _again = false;
+      await tick();
+    }
   }
 
   static String get _sourceDown => tr(
@@ -313,16 +366,27 @@ class MarketState extends ChangeNotifier {
 
   double? dayChangePct(String key) => dayChange(key)?.pct;
 
-  Future<String?> addSymbol(String raw) async {
+  Future<String?> addSymbol(String raw, {String? name}) async {
     final s = raw.trim().toUpperCase();
     if (s.isEmpty) return null;
-    if (symbols.contains(s)) return '$s ya está en la lista';
-    if (symbols.length >= maxStocks) {
-      return 'Máximo $maxStocks acciones en la lista';
+    if (symbols.contains(s)) {
+      return tr('$s ya está en tu lista', '$s is already in your list');
     }
+    if (listFull) {
+      return tr(
+        'Tu lista ya tiene $maxStocks acciones. Quita una para agregar otra.',
+        'Your list already has $maxStocks stocks. Remove one to add another.',
+      );
+    }
+    if (name != null && name.isNotEmpty) _names[s] = name;
     symbols.add(s);
     await _saveSymbols();
-    tick();
+    // Si ya hay una consulta en curso, la nueva se pide al terminar.
+    if (_busy) {
+      _again = true;
+    } else {
+      tick();
+    }
     return null;
   }
 

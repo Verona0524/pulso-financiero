@@ -230,11 +230,14 @@ class HomeScreen extends StatelessWidget {
                           ),
                           for (final s in market.symbols.take(4))
                             _TickerCard(
-                              title: stockNames[s] ?? s,
+                              title: market.nameOf(s) ?? s,
                               subtitle: s,
                               value: market.quotes[s] == null
                                   ? null
-                                  : 'US\$${fmtNum(market.quotes[s]!.price)}',
+                                  : stockMoney(
+                                      market.quotes[s]!.price,
+                                      market.quotes[s]!.currency,
+                                    ),
                               change: market.quotes[s]?.changePct,
                               history: market.history[s],
                               onTap: () => onNavigate(1),

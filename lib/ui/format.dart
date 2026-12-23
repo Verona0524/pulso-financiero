@@ -17,6 +17,32 @@ String fmtNum(double v, {int dec = 2}) {
 /// Decimales razonables según el tamaño del precio.
 String fmtPrice(double v) => fmtNum(v, dec: v >= 1000 ? 2 : (v >= 10 ? 2 : 4));
 
+/// Precio con la moneda en la que cotiza: "US$11,42", "€98,10",
+/// "COP 2.150,00". Yahoo da Londres en peniques ("GBp") y se deja así.
+String stockMoney(double v, [String? currency]) {
+  final sym = switch (currency ?? 'USD') {
+    'USD' => r'US$',
+    'EUR' => '€',
+    'GBP' => '£',
+    final c => '$c ',
+  };
+  return '$sym${fmtNum(v)}';
+}
+
+/// Cifras grandes: "US$132.175 millones", "COP 86,76 billones" (en español un
+/// billón es un millón de millones; en inglés, "trillion").
+String bigMoney(double v, [String? currency]) {
+  final a = v.abs();
+  final (n, dec, unit) = switch (a) {
+    >= 1e12 => (a / 1e12, 2, tr(' billones', 'T')),
+    >= 1e9 when isEn => (a / 1e9, 2, 'B'),
+    >= 1e6 => (a / 1e6, 0, tr(' millones', 'M')),
+    _ => (a, 0, ''),
+  };
+  final sym = stockMoney(0, currency).replaceFirst(RegExp(r'0[.,]00$'), '');
+  return '${v < 0 ? '−' : ''}$sym${fmtNum(n, dec: dec)}$unit';
+}
+
 const _wd = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const _wdLong = [
   'lunes',

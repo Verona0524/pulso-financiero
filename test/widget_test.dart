@@ -114,7 +114,7 @@ void main() {
     expect(m.history['AAPL'], [195, 199, 200.5, 200.5]);
     expect(m.quotes['AAPL']!.changePct, closeTo(0.7538, 1e-4));
     final found = await m.api.searchStocks('apple');
-    expect(found.map((r) => r.symbol), ['AAPL', 'APLE']);
+    expect(found.map((r) => r.symbol), ['AAPL', 'AAPL.BA', 'APLE']);
     expect(found.first.name, 'Apple Inc.');
     expect(fxPairs.first.priceFrom(m.fxRates), closeTo(1 / 0.9, 1e-9));
     expect(m.errors, isEmpty);
@@ -189,7 +189,7 @@ void main() {
     await tester.tap(find.text('Acciones'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Buscar cualquier acción de EE. UU.'), findsOneWidget);
+    expect(find.text('Buscar cualquier acción'), findsOneWidget);
     expect(find.textContaining('Clave'), findsNothing);
     market.stop();
     await tester.pumpWidget(const SizedBox());
