@@ -111,7 +111,7 @@ hay que ajustarlos a como se llamen en el código real de los agentes.
    pegar el JSON → **Importar** → **Vista previa** → **Publicar**.
    Nada se publica solo, y las ediciones `RECHAZADA` no se pueden publicar.
 2. **Para todos los usuarios:** el editor tiene **Copiar feed.json**. Ese archivo se sube a una
-   dirección pública (por ejemplo GitHub Pages) y esa dirección se escribe en
+   dirección pública (Cloudflare, con [`servicios/publicar`](../servicios/publicar/README.md)) y esa dirección se escribe en
    "Dirección del feed público". La app de cada persona lee ahí las ediciones.
    El feed puede traer las ediciones completas o solo los nombres de archivo:
 
