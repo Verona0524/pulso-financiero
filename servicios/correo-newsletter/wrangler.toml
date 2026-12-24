@@ -1,0 +1,30 @@
+# Configuración del Worker. Nada de esto se ha creado todavía en Cloudflare:
+# los pasos están en README.md.
+name = "pulso-newsletter-correo"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Dirección pública del Worker (para los enlaces de confirmar y de baja).
+URL_PUBLICA = "https://pulso-newsletter-correo.TU-SUBDOMINIO.workers.dev"
+# Remitente verificado en Resend (requiere un dominio propio).
+REMITENTE = "Pulso Financiero <newsletter@TU-DOMINIO.com>"
+# Correos al día. Plan gratis de Resend: 100. Con el plan Pro, súbelo.
+LIMITE_DIARIO = "100"
+# Opcional: feed público de ediciones (Cloudflare o GitHub Pages).
+FEED_URL = ""
+# Opcional: enlace a la app en las tiendas, para el botón del correo.
+APP_URL = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulso-newsletter"
+database_id = "PEGAR-AQUI-EL-ID-QUE-DA-wrangler-d1-create"
+
+# Sigue enviando lo que quedó en cola: todos los días a las 7:00 a. m. de Bogotá (12:00 UTC).
+[triggers]
+crons = ["0 12 * * *"]
+
+# Claves (no van aquí, se guardan con `npx wrangler secret put`):
+#   RESEND_API_KEY  clave de Resend
+#   ADMIN_TOKEN     clave larga inventada, para POST /enviar y GET /estado

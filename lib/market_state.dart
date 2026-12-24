@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analytics/analytics.dart';
 import 'data/market_api.dart';
+import 'i18n.dart';
 
 /// Acciones por defecto (suposición, editable en la app).
 const defaultStocks = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'TSLA', 'EC'];
@@ -42,6 +43,18 @@ const summaryOptions = <String, (String es, String en, String badge)>{
 /// Acciones en la lista en vivo (una consulta por acción cada 10 s). La
 /// fuente no pide clave, pero conviene no saturarla.
 const maxStocks = 20;
+
+/// Cambio entre dos precios: en dinero y en porcentaje, siempre calculados
+/// desde el mismo punto de partida.
+class PriceChange {
+  final double amount, pct;
+  const PriceChange._(this.amount, this.pct);
+
+  static PriceChange? between(double? from, double? to) =>
+      from == null || to == null || from == 0
+      ? null
+      : PriceChange._(to - from, (to / from - 1) * 100);
+}
 
 class MarketState extends ChangeNotifier {
   final MarketApi api;
@@ -163,7 +176,10 @@ class MarketState extends ChangeNotifier {
           }
           errors.remove(e.key);
         } catch (err) {
-          errors[e.key] = err.toString();
+          errors[e.key] = tr(
+            'La fuente no responde en este momento',
+            'The source isn\'t responding right now',
+          );
           Analytics.sourceError(switch (e.key) {
             'FX' || 'BTC-USD' => 'coinbase',
             'TRM' => 'datos_gov_co',
@@ -204,19 +220,15 @@ class MarketState extends ChangeNotifier {
 
   /// Variación en las últimas 24 horas (o desde que se abrió la app si no
   /// hay histórico por hora).
-  double? dayChangePct(String key) {
+  PriceChange? dayChange(String key) {
     final pts = dayChart(key);
-    if (pts.length < 2 || pts.first.price == 0) return sessionChangePct(key);
-    return (pts.last.price / pts.first.price - 1) * 100;
+    if (pts.length < 2 || pts.first.price == 0) {
+      return PriceChange.between(sessionStart[key], quotes[key]?.price);
+    }
+    return PriceChange.between(pts.first.price, pts.last.price);
   }
 
-  /// Variación desde que se abrió la app (para BTC y USD/COP).
-  double? sessionChangePct(String key) {
-    final q = quotes[key];
-    final s = sessionStart[key];
-    if (q == null || s == null || s == 0) return null;
-    return (q.price / s - 1) * 100;
-  }
+  double? dayChangePct(String key) => dayChange(key)?.pct;
 
   Future<String?> addSymbol(String raw) async {
     final s = raw.trim().toUpperCase();

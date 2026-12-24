@@ -65,6 +65,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/newsletter/
+    - assets/respaldo/
   fonts:
     - family: Inter
       fonts:

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pulso_financiero/newsletter/models.dart';
 import 'package:pulso_financiero/newsletter/newsletter_state.dart';
+import 'package:pulso_financiero/screens/newsletter_company_screen.dart';
 import 'package:pulso_financiero/screens/newsletter_screen.dart';
 import 'package:pulso_financiero/ui/theme.dart';
 
@@ -58,6 +59,59 @@ void main() {
         Etiqueta.sobrevalorada,
       );
     });
+  });
+
+  test('distingue utilidad operativa y neta, también en ediciones viejas', () {
+    final nueva = AnioFinanciero.fromJson({
+      'anio': 2025,
+      'utilidad': 186,
+      'utilidad_operativa': 186,
+      'utilidad_neta': 174,
+    });
+    expect(nueva.utilidadOperativa, 186);
+    expect(nueva.utilidadNeta, 174);
+    // Al importarla y guardarla no se pierde ninguna.
+    final guardada = AnioFinanciero.fromJson(nueva.toJson());
+    expect(guardada.utilidadOperativa, 186);
+    expect(guardada.utilidadNeta, 174);
+
+    final vieja = AnioFinanciero.fromJson({'anio': 2019, 'utilidad': 93});
+    expect(vieja.utilidadOperativa, 93);
+    expect(vieja.utilidadNeta, isNull);
+  });
+
+  testWidgets('el detalle rotula cada utilidad', (tester) async {
+    Future<void> abrir(Map<String, dynamic> j) async {
+      final ed = Edicion.fromJson(j);
+      tester.view.physicalSize = const Size(390, 3400) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: buildTheme(Brightness.light),
+          home: NewsletterCompanyScreen(
+            edicion: ed,
+            empresa: ed.empresas.first,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await abrir(ejemplo()); // solo trae `utilidad`
+    expect(find.textContaining('Utilidad operativa · 2019'), findsOneWidget);
+    expect(find.textContaining('Utilidad neta'), findsNothing);
+
+    final j = ejemplo();
+    final h = ((j['empresas'] as List).first as Map)['historia'] as List;
+    for (final y in h) {
+      (y as Map)['utilidad_neta'] = 100 + (y['anio'] as int) - 2019;
+    }
+    await abrir(j);
+    expect(find.textContaining('Utilidad operativa · 2019'), findsOneWidget);
+    expect(find.text('Utilidad neta · 2019 a 2025'), findsOneWidget);
+    expect(find.text('de 100 a 106'), findsOneWidget);
   });
 
   test('el ejemplo se lee completo y pasa las revisiones', () {

@@ -39,6 +39,11 @@ class NewsletterCompanyScreen extends StatelessWidget {
       for (final n in ['pesim', 'base', 'optim']) ?e.escenario(n),
     ];
 
+    final utilidades = [
+      ?_evolucion('Utilidad operativa', e.historia, (y) => y.utilidadOperativa),
+      ?_evolucion('Utilidad neta', e.historia, (y) => y.utilidadNeta),
+    ];
+
     return Scaffold(
       appBar: AppBar(title: Text(e.ticker)),
       body: ContentWidth(
@@ -201,6 +206,26 @@ class NewsletterCompanyScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         'Millones de ${e.moneda}',
+                        style: t.bodySmall?.copyWith(color: p.faint),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            if (utilidades.isNotEmpty)
+              section(
+                'Utilidades',
+                PCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      KeyValueTable(utilidades),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Millones de ${e.moneda}. La operativa es lo que deja '
+                        'el negocio; la neta, lo que queda después de '
+                        'intereses e impuestos.',
                         style: t.bodySmall?.copyWith(color: p.faint),
                       ),
                     ],
@@ -460,6 +485,25 @@ class _PriceChart extends StatelessWidget {
 }
 
 String shortDateEs(DateTime d) => '${d.day} ${monthShort(d)} ${d.year}';
+
+/// Fila con el primer y el último año que traen el dato, o `null` si hay
+/// menos de dos: ("Utilidad neta · 2019 a 2025", "de 53 a 174").
+(String, String)? _evolucion(
+  String nombre,
+  List<AnioFinanciero> h,
+  double? Function(AnioFinanciero) valor,
+) {
+  final con = [
+    for (final y in h)
+      if (valor(y) != null) y,
+  ];
+  if (con.length < 2) return null;
+  String f(AnioFinanciero y) => fmtNum(valor(y)!, dec: 0);
+  return (
+    '$nombre · ${con.first.anio} a ${con.last.anio}',
+    'de ${f(con.first)} a ${f(con.last)}',
+  );
+}
 
 class _HistoryChart extends StatelessWidget {
   final List<AnioFinanciero> h;

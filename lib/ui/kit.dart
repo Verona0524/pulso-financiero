@@ -134,6 +134,33 @@ class ChangePill extends StatelessWidget {
   }
 }
 
+/// Cambio del dólar en pesos, con signo y color: "−$47,53 pesos".
+class PesosChange extends StatelessWidget {
+  final double? value;
+  const PesosChange(this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value;
+    if (v == null) return const SizedBox.shrink();
+    final sign = v > 0
+        ? '+'
+        : v < 0
+        ? '−'
+        : '';
+    return Text(
+      '$sign\$${fmtNum(v.abs())} pesos',
+      style: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: context.pal.change(v),
+        fontFeatures: tabular,
+      ),
+    );
+  }
+}
+
 /// Insignia del país: código de 2 letras sobre un color propio.
 class CountryBadge extends StatelessWidget {
   final String code;

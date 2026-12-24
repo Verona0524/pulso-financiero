@@ -20,11 +20,16 @@ class HomeScreen extends StatelessWidget {
   final AppState state;
   final MarketState market;
   final ValueChanged<int> onNavigate;
+
+  /// Pestaña que abre la tarjeta del dólar: Mercados, o Dólar en la versión
+  /// personal.
+  final int dollarTab;
   const HomeScreen({
     super.key,
     required this.state,
     required this.market,
     required this.onNavigate,
+    this.dollarTab = 1,
   });
 
   @override
@@ -49,8 +54,11 @@ class HomeScreen extends StatelessWidget {
     ]..sort((a, b) => b.$2.compareTo(a.$2));
 
     final wide = MediaQuery.sizeOf(context).width >= (isDesktop ? 900 : 1000);
-    Widget hero(bool expand) =>
-        _DollarHero(market: market, expand: expand, onTap: () => onNavigate(1));
+    Widget hero(bool expand) => _DollarHero(
+      market: market,
+      expand: expand,
+      onTap: () => onNavigate(dollarTab),
+    );
     Widget btc(bool expand) => _BitcoinTile(
       market: market,
       expand: expand,
@@ -130,11 +138,8 @@ class HomeScreen extends StatelessWidget {
                             'No se pudieron descargar los datos',
                             'Couldn\'t download the data',
                           )
-                        : tr(
-                            'Algunos países no se actualizaron',
-                            'Some countries didn\'t update',
-                          ),
-                    detail: state.errors.first,
+                        : tr('Mostrando datos guardados', 'Showing saved data'),
+                    detail: state.errorNote,
                     onRetry: state.refresh,
                   ),
 
@@ -442,10 +447,8 @@ class _DollarHeroState extends State<_DollarHero> {
                   : m.history['USD-COP'])
             : _cache[range];
         final change = range == ChartRange.dia
-            ? m.dayChangePct('USD-COP')
-            : (series == null || series.first == 0
-                  ? null
-                  : (series.last / series.first - 1) * 100);
+            ? m.dayChange('USD-COP')
+            : PriceChange.between(series?.first, series?.last);
         final color =
             p.accent; // la línea siempre naranja; el chip dice si sube
         return PCard(
@@ -517,15 +520,27 @@ class _DollarHeroState extends State<_DollarHero> {
                       child: ScaleTransition(scale: a, child: c),
                     ),
                     child: KeyedSubtree(
-                      key: ValueKey('$range$change'),
-                      child: ChangePill(change, compact: true),
+                      key: ValueKey('$range${change?.pct}'),
+                      child: ChangePill(change?.pct, compact: true),
                     ),
                   ),
                 ],
               ),
-              Text(
-                '${tr('Cambio', 'Change')} ${range.changeLabel}',
-                style: t.bodySmall?.copyWith(color: p.faint),
+              Row(
+                children: [
+                  if (change != null) ...[
+                    PesosChange(change.amount),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      '${tr('Cambio', 'Change')} ${range.changeLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall?.copyWith(color: p.faint),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               () {

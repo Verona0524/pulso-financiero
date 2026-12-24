@@ -18,7 +18,7 @@ void main() {
   );
 
   test('hay un nombre fijo por cada pestaña', () {
-    expect(Analytics.tabNames, hasLength(8));
-    expect(Analytics.tabNames.toSet(), hasLength(8));
+    expect(Analytics.tabNames, hasLength(9));
+    expect(Analytics.tabNames.toSet(), hasLength(9));
   });
 }

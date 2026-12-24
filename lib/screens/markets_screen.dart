@@ -102,6 +102,7 @@ class _Summary extends StatelessWidget {
         subtitle: tr('USD/COP · mercado', 'USD/COP · market'),
         value: cop == null ? null : '\$${fmtNum(cop.price)}',
         change: m.dayChangePct('USD-COP'),
+        pesos: m.dayChange('USD-COP')?.amount,
         history: m.history['USD-COP'],
         hourly: m.dayChart('USD-COP'),
         format: fmtCop,
@@ -309,6 +310,9 @@ class _HeroQuote extends StatelessWidget {
   final String title, subtitle;
   final String? value;
   final double? change;
+
+  /// Cambio en pesos (solo el dólar), desde el mismo punto que [change].
+  final double? pesos;
   final List<double>? history;
   final List<PricePoint> hourly;
   final String Function(double) format;
@@ -325,6 +329,7 @@ class _HeroQuote extends StatelessWidget {
     required this.value,
     required this.format,
     this.change,
+    this.pesos,
     this.history,
     this.hourly = const [],
     this.error,
@@ -388,6 +393,7 @@ class _HeroQuote extends StatelessWidget {
                     style: t.displaySmall?.copyWith(fontFeatures: tabular),
                   ),
                 ),
+          if (pesos != null) ...[const SizedBox(height: 4), PesosChange(pesos)],
           const SizedBox(height: 12),
           if (hourly.length >= 2) ...[
             Text(
