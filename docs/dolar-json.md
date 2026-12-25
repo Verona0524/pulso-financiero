@@ -33,4 +33,5 @@ o una del día de más de 36 horas.
 ## Cómo llega a la app
 
 En el apartado Dólar, con el botón de enlace: se escribe la dirección `https` donde el
-agente publica el archivo, o se copia el archivo y se pega. **Dónde se publica está por definir.**
+agente publica el archivo, o se copia el archivo y se pega. Se publica en Cloudflare, en un
+proyecto aparte y detrás de un enlace con clave: ver [`servicios/publicar`](../servicios/publicar/README.md).
