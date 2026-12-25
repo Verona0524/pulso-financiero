@@ -38,8 +38,45 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
 
   Future<List<PricePoint>> _chart(ChartRange r) => _charts.putIfAbsent(
     r,
-    () => widget.m.api.stockChart(_inst.chartSymbol, r),
+    () => _load(r),
   );
+
+  /// Periodos cuya gráfica falló: se vuelven a pedir solos.
+  final Set<ChartRange> _failed = {};
+
+  Future<List<PricePoint>> _load(ChartRange r) async {
+    try {
+      return await widget.m.api.stockChart(_inst.chartSymbol, r);
+    } catch (_) {
+      _failed.add(r);
+      rethrow;
+    }
+  }
+
+  void _reload() {
+    // Con llaves: setState no acepta una función que devuelva un Future.
+    setState(() {
+      _failed.remove(range);
+      _charts.remove(range);
+    });
+  }
+
+  /// Con cada actualización de precios (10 s) reintenta la gráfica que falló.
+  void _onMarketUpdate() {
+    if (mounted && _failed.contains(range)) _reload();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.m.addListener(_onMarketUpdate);
+  }
+
+  @override
+  void dispose() {
+    widget.m.removeListener(_onMarketUpdate);
+    super.dispose();
+  }
 
   String _tooltip(DateTime d) => switch (range) {
     ChartRange.dia => HourlyChart.hhmm(d),
@@ -210,10 +247,13 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                               tooltip: (d, v) => '${_tooltip(d)}\n${money(v)}',
                             )
                           : Center(
-                              child: snap.hasError
+                              // Mientras carga se ve el indicador, aunque el
+                              // intento anterior haya fallado.
+                              child: snap.connectionState != ConnectionState.done
+                                  ? const CircularProgressIndicator()
+                                  : snap.hasError
                                   ? TextButton(
-                                      onPressed: () =>
-                                          setState(() => _charts.remove(range)),
+                                      onPressed: _reload,
                                       child: Text(
                                         tr(
                                           'No se pudo cargar la gráfica. Reintentar',
@@ -221,15 +261,13 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
                                         ),
                                       ),
                                     )
-                                  : snap.connectionState == ConnectionState.done
-                                  ? Text(
+                                  : Text(
                                       tr(
                                         'Sin datos para este periodo',
                                         'No data for this period',
                                       ),
                                       style: t.bodySmall,
-                                    )
-                                  : const CircularProgressIndicator(),
+                                    ),
                             ),
                     ),
                     const SizedBox(height: 12),

@@ -49,6 +49,20 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// La inflación y las tasas cambian una o dos veces al mes: si la fuente se
+  /// cae unos días, lo guardado sigue sirviendo.
+  static const _stillFresh = Duration(days: 7);
+
+  /// Si Inicio debe avisar que falló la descarga: solo cuando no hay datos o
+  /// ya están viejos. La pantalla Países avisa siempre, con la fecha.
+  bool get homeNotice {
+    if (errors.isEmpty || loading) return false;
+    final d = dataDate;
+    return d == null ||
+        data.length < countries.length ||
+        DateTime.now().difference(d) > _stillFresh;
+  }
+
   String favorite = 'CO';
   Set<String> alertCountries = {for (final c in countries) c.code};
   bool alertRates = true;

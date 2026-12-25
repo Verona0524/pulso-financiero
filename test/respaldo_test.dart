@@ -6,6 +6,7 @@ import 'package:pulso_financiero/data/bis_api.dart';
 import 'package:pulso_financiero/data/countries.dart';
 import 'package:pulso_financiero/data/official_api.dart';
 import 'package:pulso_financiero/data/repository.dart';
+import 'package:pulso_financiero/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const sinEspera = [Duration.zero, Duration.zero];
@@ -51,6 +52,31 @@ void main() {
       expect(n, lessThanOrEqualTo(12)); // Da por caído el BIS y no insiste
     },
   );
+
+  test('Inicio solo avisa si faltan datos o están viejos', () async {
+    final s = AppState();
+    CountrySnapshot snap(Country c, int days) => CountrySnapshot(
+      country: c,
+      policyRate: const [],
+      latestPolicyRate: null,
+      inflationYoY: const [],
+      inflationMoM: const [],
+      rateChanges: const [],
+      inflationSource: 'BIS',
+      fetchedAt: DateTime.now().subtract(Duration(days: days)),
+    );
+    s.errors = ['BIS respondió 503'];
+    expect(s.homeNotice, isTrue); // Sin ningún dato
+    s.data = {for (final c in countries) c.code: snap(c, 3)};
+    expect(s.homeNotice, isFalse);
+    s.data['MX'] = snap(countryByCode('MX'), 8);
+    expect(s.homeNotice, isTrue);
+    s.data.remove('MX');
+    expect(s.homeNotice, isTrue); // Falta un país
+    s.data['MX'] = snap(countryByCode('MX'), 0);
+    s.errors = [];
+    expect(s.homeNotice, isFalse);
+  });
 
   test('un fallo pasajero se resuelve reintentando', () async {
     var n = 0;

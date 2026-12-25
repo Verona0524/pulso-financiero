@@ -240,7 +240,9 @@ class MarketState extends ChangeNotifier {
           try {
             hourly[k] = await api.hourly(k);
           } catch (_) {
-            // Sin histórico: la gráfica usa los datos en vivo.
+            // Sin histórico: la gráfica usa los datos en vivo y se vuelve a
+            // pedir en 1 minuto, no en 10.
+            _hourlyFetched = now.subtract(const Duration(minutes: 9));
           }
         }),
       );
@@ -265,6 +267,9 @@ class MarketState extends ChangeNotifier {
           errors.remove(e.key);
         } catch (err) {
           errors[e.key] = _sourceDown;
+          if (e.key == 'TRM') {
+            _trmFetched = now.subtract(const Duration(minutes: 9));
+          }
           Analytics.sourceError(switch (e.key) {
             'BTC-USD' => 'coinbase',
             'TRM' => 'datos_gov_co',

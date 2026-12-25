@@ -135,7 +135,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (state.errors.isNotEmpty && !state.loading)
+                if (state.homeNotice)
                   ErrorNote(
                     state.data.isEmpty
                         ? tr(

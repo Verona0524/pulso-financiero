@@ -57,16 +57,19 @@ class _StockProfileSectionsState extends State<StockProfileSections> {
       _Section(
         title: tr('Empresa', 'Company'),
         future: _company,
-        onRetry: () =>
-            setState(() => _company = widget.api.fundamentals(widget.symbol)),
+        // Con llaves: setState no acepta una función que devuelva un Future.
+        onRetry: () => setState(() {
+          _company = widget.api.fundamentals(widget.symbol);
+        }),
         // Los índices y fondos no tienen estados financieros.
         builder: (context, f) => f.isEmpty ? null : _companyRows(context, f),
       ),
       _Section(
         title: tr('Dividendos', 'Dividends'),
         future: _dividends,
-        onRetry: () =>
-            setState(() => _dividends = widget.api.dividends(widget.symbol)),
+        onRetry: () => setState(() {
+          _dividends = widget.api.dividends(widget.symbol);
+        }),
         builder: _dividendRows,
       ),
       if (_news != null)

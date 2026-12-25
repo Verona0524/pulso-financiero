@@ -81,6 +81,24 @@ http.Client yahoo() => MockClient((req) async {
   return http.Response('', 404);
 });
 
+final _chartJson = jsonEncode({
+  'chart': {
+    'result': [
+      {
+        'meta': {'regularMarketPrice': 101.0},
+        'timestamp': [1798000000, 1798000300],
+        'indicators': {
+          'quote': [
+            {
+              'close': [100, 101],
+            },
+          ],
+        },
+      },
+    ],
+  },
+});
+
 Future<MarketState> market(List<String> stocks) async {
   SharedPreferences.setMockInitialValues({'stocks': stocks});
   final m = MarketState(api: MarketApi(yahoo()));
@@ -103,6 +121,62 @@ Future<void> openPicker(WidgetTester tester, MarketState m) async {
 }
 
 void main() {
+  test('si un servidor de Yahoo falla, responde el otro', () async {
+    final hosts = <String>[];
+    final api = MarketApi(
+      MockClient((req) async {
+        hosts.add(req.url.host);
+        return req.url.host.startsWith('query1')
+            ? http.Response('', 429)
+            : http.Response(_chartJson, 200);
+      }),
+    );
+    final pts = await api.stockChart('AAPL', ChartRange.dia);
+    expect(pts.map((p) => p.price), [100, 101]);
+    expect(hosts, ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']);
+  });
+
+  test('una acción que no existe no se pide dos veces', () async {
+    var n = 0;
+    final api = MarketApi(
+      MockClient((_) async {
+        n++;
+        return http.Response('', 404);
+      }),
+    );
+    await expectLater(api.stock('NADA'), throwsA(isA<MarketException>()));
+    expect(n, 1);
+  });
+
+  testWidgets('Reintentar vuelve a cargar la gráfica', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var down = true;
+    final m = MarketState(
+      api: MarketApi(
+        MockClient(
+          (_) async =>
+              down ? http.Response('', 503) : http.Response(_chartJson, 200),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        // Un índice: sin la sección de empresa, que tiene su propio botón.
+        home: StockDetailScreen(m: m, symbol: '^GSPC'),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final retry = find.text('No se pudo cargar la gráfica. Reintentar');
+    expect(retry, findsOneWidget);
+    down = false;
+    await tester.tap(retry);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(retry, findsNothing);
+  });
+
   test('cotización de fuera de EE. UU.: moneda, nombre y sesión', () async {
     final q = await MarketApi(yahoo()).stock('ECOPETROL.CL');
     expect(stockMoney(q.price, q.currency), 'COP 2.150,00');

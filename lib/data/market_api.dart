@@ -153,17 +153,40 @@ class MarketApi {
   static const yahoo = 'Yahoo Finance';
   static const coinbase = 'Coinbase';
 
+  /// Yahoo atiende lo mismo en dos servidores: si uno falla o limita las
+  /// consultas, se prueba el otro.
+  static const _yahooHosts = [
+    'query1.finance.yahoo.com',
+    'query2.finance.yahoo.com',
+  ];
+
+  /// Pide [path] a Yahoo Finance. Un fallo pasajero (sin respuesta, 429 o 5xx)
+  /// se repite enseguida en el otro servidor.
+  Future<http.Response> _yahooGet(
+    String path,
+    Map<String, String> params,
+  ) async {
+    Future<http.Response> ask(String host) => _client
+        .get(
+          Uri.https(host, path, params),
+          headers: {'User-Agent': 'Mozilla/5.0'},
+        )
+        .timeout(const Duration(seconds: 8));
+    try {
+      final res = await ask(_yahooHosts.first);
+      if (res.statusCode != 429 && res.statusCode < 500) return res;
+    } catch (_) {
+      // Sin respuesta: se prueba el otro servidor.
+    }
+    return ask(_yahooHosts.last);
+  }
+
   /// Consulta sin clave a Yahoo Finance.
   Future<Map<String, dynamic>> yahooJson(
     String path,
     Map<String, String> params,
   ) async {
-    final res = await _client
-        .get(
-          Uri.https('query1.finance.yahoo.com', path, params),
-          headers: {'User-Agent': 'Mozilla/5.0'},
-        )
-        .timeout(const Duration(seconds: 10));
+    final res = await _yahooGet(path, params);
     if (res.statusCode != 200) {
       throw MarketException('Yahoo Finance respondió ${res.statusCode}');
     }
@@ -173,15 +196,10 @@ class MarketApi {
   /// Cotización de una acción, sin clave (Yahoo Finance).
   /// Precio actual, cierre anterior y variación del día.
   Future<Quote> stock(String symbol) async {
-    final res = await _client
-        .get(
-          Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$symbol', {
-            'interval': '5m',
-            'range': '1d',
-          }),
-          headers: {'User-Agent': 'Mozilla/5.0'},
-        )
-        .timeout(const Duration(seconds: 8));
+    final res = await _yahooGet('/v8/finance/chart/$symbol', {
+      'interval': '5m',
+      'range': '1d',
+    });
     if (res.statusCode == 404) {
       throw MarketException('No existe la acción $symbol');
     }
@@ -311,15 +329,10 @@ class MarketApi {
     required String interval,
     required String range,
   }) async {
-    final res = await _client
-        .get(
-          Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$symbol', {
-            'interval': interval,
-            'range': range,
-          }),
-          headers: {'User-Agent': 'Mozilla/5.0'},
-        )
-        .timeout(const Duration(seconds: 10));
+    final res = await _yahooGet('/v8/finance/chart/$symbol', {
+      'interval': interval,
+      'range': range,
+    });
     if (res.statusCode != 200) {
       throw MarketException('Yahoo Finance respondió ${res.statusCode}');
     }
@@ -342,16 +355,11 @@ class MarketApi {
   /// Busca acciones y ETF de cualquier bolsa por nombre o símbolo, sin clave.
   /// Fuera de EE. UU. el símbolo lleva la bolsa: ECOPETROL.CL, PETR4.SA.
   Future<List<StockMatch>> searchStocks(String query) async {
-    final res = await _client
-        .get(
-          Uri.https('query1.finance.yahoo.com', '/v1/finance/search', {
-            'q': query,
-            'quotesCount': '25',
-            'newsCount': '0',
-          }),
-          headers: {'User-Agent': 'Mozilla/5.0'},
-        )
-        .timeout(const Duration(seconds: 8));
+    final res = await _yahooGet('/v1/finance/search', {
+      'q': query,
+      'quotesCount': '25',
+      'newsCount': '0',
+    });
     if (res.statusCode != 200) {
       throw MarketException('Yahoo Finance respondió ${res.statusCode}');
     }
