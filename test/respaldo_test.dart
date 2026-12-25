@@ -78,6 +78,27 @@ void main() {
     expect(s.homeNotice, isFalse);
   });
 
+  test('una descarga que falló se vuelve a intentar sin insistir', () async {
+    var n = 0;
+    final s = AppState(
+      DataRepository(
+        BisApi(
+          MockClient((_) async {
+            n++;
+            return http.Response('', 503);
+          }),
+          sinEspera,
+        ),
+        sinOficial(),
+      ),
+    );
+    await s.refreshIfNeeded(); // Sin datos: los pide
+    expect(n, greaterThan(0));
+    final antes = n;
+    await s.refreshIfNeeded(); // Falló hace un momento: espera
+    expect(n, antes);
+  });
+
   test('un fallo pasajero se resuelve reintentando', () async {
     var n = 0;
     final api = BisApi(

@@ -94,18 +94,33 @@ class AppState extends ChangeNotifier {
     };
     data = await repo.loadCached();
     notifyListeners();
-    final stale =
-        data.isEmpty ||
-        data.values.any(
-          (s) => DateTime.now().difference(s.fetchedAt) > DataRepository.maxAge,
-        );
-    if (stale) await refresh();
+    if (_stale) await refresh();
     _computeUnseen();
+  }
+
+  bool get _stale =>
+      data.length < countries.length ||
+      data.values.any(
+        (s) => DateTime.now().difference(s.fetchedAt) > DataRepository.maxAge,
+      );
+
+  /// Cada cuánto se vuelve a intentar sola una descarga que falló.
+  static const repairEvery = Duration(minutes: 5);
+  DateTime? _lastTry;
+
+  /// Repara sola los datos: si la última descarga falló o ya están viejos,
+  /// los vuelve a pedir. Se llama al volver a la app y cada [repairEvery].
+  Future<void> refreshIfNeeded() async {
+    final last = _lastTry;
+    if (loading || (errors.isEmpty && !_stale)) return;
+    if (last != null && DateTime.now().difference(last) < repairEvery) return;
+    await refresh();
   }
 
   Future<void> refresh() async {
     if (loading) return;
     loading = true;
+    _lastTry = DateTime.now();
     notifyListeners();
     try {
       final (next, errs) = await repo.refreshAll(data);

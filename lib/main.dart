@@ -25,6 +25,8 @@ import 'version.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Si una parte de la pantalla falla, se ve un aviso ahí y el resto sigue.
+  ErrorWidget.builder = (_) => const BrokenPart();
   // Medición de visitas y errores (apagada si Firebase no está configurado).
   unawaited(Analytics.init().then((_) => Analytics.tab(0)));
   final state = AppState()..init();
@@ -86,6 +88,27 @@ class PulsoApp extends StatelessWidget {
   }
 }
 
+/// Aviso que reemplaza la parte de la pantalla que falló. No usa el tema ni
+/// otros datos de la app, para que no pueda fallar también.
+class BrokenPart extends StatelessWidget {
+  const BrokenPart({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    alignment: Alignment.center,
+    child: Text(
+      tr(
+        'Esta parte no se pudo mostrar. Se vuelve a intentar al actualizar.',
+        'This part couldn\'t be shown. It will retry on the next update.',
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      style: const TextStyle(fontSize: 14, color: Color(0xFF8A8A8A)),
+    ),
+  );
+}
+
 class Shell extends StatefulWidget {
   final AppState state;
   final MarketState market;
@@ -104,6 +127,19 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int index = 0;
+  Timer? _repair;
+
+  /// Mientras la app está en pantalla, repara sola las descargas que fallaron.
+  void _startRepair() => _repair ??= Timer.periodic(
+    AppState.repairEvery,
+    (_) => widget.state.refreshIfNeeded(),
+  );
+
+  void _pause() {
+    widget.market.stop();
+    _repair?.cancel();
+    _repair = null;
+  }
   late final AppLifecycleListener _life;
 
   @override
@@ -111,21 +147,24 @@ class _ShellState extends State<Shell> {
     super.initState();
     // Precios en vivo cada 10 s mientras la app está en pantalla.
     widget.market.start();
+    _startRepair();
     _life = AppLifecycleListener(
       onShow: widget.market.start,
       onResume: () {
         widget.market.start();
+        _startRepair();
+        widget.state.refreshIfNeeded();
         widget.dollar?.refreshIfStale();
       },
-      onHide: widget.market.stop,
-      onPause: widget.market.stop,
+      onHide: _pause,
+      onPause: _pause,
     );
   }
 
   @override
   void dispose() {
     _life.dispose();
-    widget.market.stop();
+    _pause();
     super.dispose();
   }
 
