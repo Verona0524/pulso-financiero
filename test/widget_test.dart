@@ -7,9 +7,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pulso_financiero/app_state.dart';
-import 'package:pulso_financiero/data/bis_api.dart';
-import 'package:pulso_financiero/data/countries.dart';
-import 'package:pulso_financiero/data/repository.dart';
+import 'package:pulso_financiero/data/sdmx.dart';
 import 'package:pulso_financiero/data/market_api.dart';
 import 'package:pulso_financiero/data/official_api.dart';
 import 'package:pulso_financiero/data/periods.dart';
@@ -18,6 +16,8 @@ import 'package:pulso_financiero/screens/calculators_screen.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
 import 'package:pulso_financiero/newsletter/newsletter_state.dart';
+
+import 'fakes.dart';
 
 /// Respuesta CSV de prueba con la forma del formato SDMX-CSV del BIS.
 String csv(List<String> periods, List<double> values) {
@@ -28,33 +28,24 @@ String csv(List<String> periods, List<double> values) {
   return b.toString();
 }
 
-http.Client offline() => MockClient((_) async => http.Response('', 503));
-
-http.Client fakeBis() => MockClient((req) async {
-  final p = req.url.path;
-  if (p.contains('WS_CBPOL/D.')) {
-    return http.Response(csv(['2026-12-05'], [9.25]), 200);
-  }
-  if (p.contains('WS_CBPOL/M.')) {
-    return http.Response(
-      csv(['2026-09', '2026-10', '2026-11'], [9.75, 9.5, 9.25]),
-      200,
-    );
-  }
-  if (p.contains('.771')) {
-    return http.Response(
-      csv(['2026-09', '2026-10', '2026-11'], [5.2, 5.1, 5.0]),
-      200,
-    );
-  }
-  if (p.contains('.628')) {
-    return http.Response(
-      csv(['2026-09', '2026-10', '2026-11'], [100, 100.5, 101]),
-      200,
-    );
-  }
-  return http.Response('', 404);
-});
+CountrySeries exampleSeries(String _) => (
+  daily: [Observation(DateTime(2026, 12, 5), 9.25)],
+  monthly: [
+    Observation(DateTime(2026, 9), 9.75),
+    Observation(DateTime(2026, 10), 9.5),
+    Observation(DateTime(2026, 11), 9.25),
+  ],
+  yoy: [
+    Observation(DateTime(2026, 9), 5.2),
+    Observation(DateTime(2026, 10), 5.1),
+    Observation(DateTime(2026, 11), 5.0),
+  ],
+  index: [
+    Observation(DateTime(2026, 9), 100),
+    Observation(DateTime(2026, 10), 100.5),
+    Observation(DateTime(2026, 11), 101),
+  ],
+);
 
 http.Client fakeMarkets() => MockClient((req) async {
   final u = req.url.toString();
@@ -114,7 +105,7 @@ void main() {
     expect(m.history['AAPL'], [195, 199, 200.5, 200.5]);
     expect(m.quotes['AAPL']!.changePct, closeTo(0.7538, 1e-4));
     final found = await m.api.searchStocks('apple');
-    expect(found.map((r) => r.symbol), ['AAPL', 'APLE']);
+    expect(found.map((r) => r.symbol), ['AAPL', 'AAPL.BA', 'APLE']);
     expect(found.first.name, 'Apple Inc.');
     expect(fxPairs.first.priceFrom(m.fxRates), closeTo(1 / 0.9, 1e-9));
     expect(m.errors, isEmpty);
@@ -148,9 +139,7 @@ void main() {
 
   testWidgets('la app muestra datos de Colombia', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final state = AppState(
-      DataRepository(BisApi(fakeBis()), OfficialApi(offline())),
-    );
+    final state = AppState(FakeRepo(exampleSeries));
     final market = MarketState(api: MarketApi(fakeMarkets()));
     await tester.runAsync(() async {
       await state.init();
@@ -189,7 +178,7 @@ void main() {
     await tester.tap(find.text('Acciones'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Buscar cualquier acción de EE. UU.'), findsOneWidget);
+    expect(find.text('Buscar cualquier acción'), findsOneWidget);
     expect(find.textContaining('Clave'), findsNothing);
     market.stop();
     await tester.pumpWidget(const SizedBox());
@@ -247,8 +236,7 @@ void main() {
   });
 
   test('el último comunicado oficial se suma a los datos del BIS', () async {
-    final repo = DataRepository(BisApi(fakeBis()), OfficialApi(offline()));
-    final s = await repo.fetchCountry(countryByCode('CO'));
+    final s = (await FakeRepo(exampleSeries).loadCached())['CO']!;
     expect(s.lastYoY!.date, DateTime(2026, 11));
     expect(s.lastYoY!.value, 6.62);
     expect(s.lastMoM!.value, 0.37);

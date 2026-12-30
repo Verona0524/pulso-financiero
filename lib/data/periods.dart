@@ -33,6 +33,43 @@ List<Observation> rateChangesFrom(List<Observation> daily) {
   return out;
 }
 
+/// Suma a las tasas de [prev] los datos diarios nuevos de [daily].
+///
+/// La serie mensual guarda el valor al cierre de cada mes terminado.
+({List<Observation> monthly, Observation? latest, List<Observation> changes})
+mergeRates(CountrySnapshot? prev, List<Observation> daily, DateTime today) {
+  final last = prev?.latestPolicyRate;
+  final fresh = last == null
+      ? daily
+      : [
+          for (final o in daily)
+            if (o.date.isAfter(last.date)) o,
+        ];
+  final changes = [...?prev?.rateChanges];
+  var value = last?.value;
+  for (final o in fresh) {
+    if (value == null || (o.value - value).abs() > 1e-9) changes.add(o);
+    value = o.value;
+  }
+  final closed = <DateTime, Observation>{
+    for (final o in fresh)
+      if (monthKey(o.date).isBefore(monthKey(today)))
+        monthKey(o.date): Observation(monthKey(o.date), o.value),
+  };
+  // Un mes que cerró entre las dos consultas queda con la última tasa vista.
+  if (last != null && monthKey(last.date).isBefore(monthKey(today))) {
+    closed.putIfAbsent(
+      monthKey(last.date),
+      () => Observation(monthKey(last.date), last.value),
+    );
+  }
+  return (
+    monthly: mergeMonthly(prev?.policyRate ?? const [], [...closed.values]),
+    latest: fresh.isEmpty ? last : fresh.last,
+    changes: changes,
+  );
+}
+
 /// Últimos [months] meses de una serie (0 = todo).
 List<Observation> lastMonths(List<Observation> data, int months) {
   if (months <= 0 || data.isEmpty) return data;
@@ -49,12 +86,21 @@ Observation? valueAt(List<Observation> data, int year, int month) {
 }
 
 /// Inflación acumulada en el año hasta [uptoMonth] (incluido), componiendo las
-/// variaciones mensuales. Devuelve null si falta algún mes.
-double? yearToDate(List<Observation> mom, int year, int uptoMonth) {
+/// variaciones mensuales. Devuelve null si falta algún mes, salvo que [covered]
+/// diga que la variación del mes siguiente ya lo incluye.
+double? yearToDate(
+  List<Observation> mom,
+  int year,
+  int uptoMonth, {
+  bool Function(int month)? covered,
+}) {
   var f = 1.0;
   for (var m = 1; m <= uptoMonth; m++) {
     final o = valueAt(mom, year, m);
-    if (o == null) return null;
+    if (o == null) {
+      if (m < uptoMonth && (covered?.call(m) ?? false)) continue;
+      return null;
+    }
     f *= 1 + o.value / 100;
   }
   return (f - 1) * 100;

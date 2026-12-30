@@ -136,7 +136,7 @@ class DollarState extends ChangeNotifier {
     } on FormatException catch (e) {
       error = e.message;
     } catch (_) {
-      error = 'Sin conexión con la dirección de las lecturas.';
+      error = 'La dirección de las lecturas no responde.';
     } finally {
       loading = false;
       notifyListeners();

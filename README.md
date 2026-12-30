@@ -17,10 +17,10 @@ La pública es la que sale por defecto, para que el apartado Dólar nunca llegue
 Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una reemplaza a la otra.
 
 ## Pantallas
-- **Inicio:** país favorito, dólar y Bitcoin en vivo y lista de los últimos datos publicados. Ajustes en el ícono ⚙️.
+- **Inicio:** dólar en vivo y dos tarjetas que cada usuario llena con lo que quiera (botón ⇄): inflación anual, inflación mensual o tasa de interés de cualquier país, o un precio del mercado. También trae país favorito y los últimos datos publicados. Tocar un dato abre su detalle; a Mercados solo lleva «Ver todo». Ajustes en el ícono ⚙️.
 - **Mercados** (se actualiza cada 10 segundos mientras la app está abierta):
   - Resumen: Bitcoin (BTC/USD), dólar en Colombia (USD/COP), TRM oficial y Bitcoin en pesos.
-  - Acciones EE. UU.: buscador de cualquier acción y una lista de hasta 20 en vivo, sin clave (por defecto Apple, Microsoft, Nvidia, Amazon, Tesla y Ecopetrol).
+  - Acciones: botón "+" y buscador de cualquier acción de Yahoo Finance (también de fuera de EE. UU., en su moneda) y una lista de hasta 10 en vivo, sin clave (por defecto Apple, Microsoft, Nvidia, Amazon, Tesla y Ecopetrol).
   - Forex: EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, USD/CNY y pares de América Latina.
 - **Países:** ficha por país con inflación anual y mensual, tasa vigente, gráficos de 3 años y próxima reunión.
 - **Calendario:** fechas oficiales de decisiones de tasas (Fed, BCE y Banco de la República por ahora).
@@ -36,12 +36,14 @@ Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una 
 - Capturas en `test/screens/shots/`. Para regenerarlas: `flutter test test/screens --update-goldens`.
 
 ## Datos
-- API pública del Banco de Pagos Internacionales (BIS), sin clave:
-  - `WS_CBPOL`: tasas de política monetaria.
-  - `WS_LONG_CPI`: IPC (variación anual y el índice para calcular la mensual).
+- Tasas de política monetaria, de cada banco central y sin clave (`lib/data/rates_api.dart`): Fed de Nueva York, BCE, Banxico, BCB (Brasil), BCRP (Perú), Banco Central de Chile (se lee de su página de indicadores) y Banco de la República (servicio SDMX).
+- Inflación:
+  - Archivo de precios del Banco de Pagos Internacionales (BIS) en data.bis.org, menos de 1 MB; solo se descarga cuando hay publicación nueva (`lib/data/bis_prices.dart`).
+  - Encima, la entidad de cada país donde hay servicio sin clave (`lib/data/official_api.dart`): BLS, BCE, Banxico, BCB y BCRP. Colombia y Chile dependen del archivo del BIS y de `lib/data/latest_releases.dart`.
+- Si una fuente falla, las demás se actualizan igual y la app dice cuál falló. "Sin conexión a internet" solo sale cuando no contesta ninguna.
 - Precios en vivo:
   - Coinbase (sin clave): Bitcoin y tasas de cambio de referencia para forex y USD/COP.
-  - Yahoo Finance (sin clave): acciones de EE. UU., buscador e históricos por hora de USD/COP. No es una API oficial: puede limitar consultas o cambiar sin aviso.
+  - Yahoo Finance (sin clave): USD/COP (precio, cambio frente al cierre anterior y gráficas; Coinbase y la TRM quedan de respaldo), acciones de cualquier bolsa, buscador, estados financieros, dividendos y noticias. No es una API oficial: puede limitar consultas o cambiar sin aviso.
   - Coinbase Exchange (sin clave): velas de 1 hora de Bitcoin.
   - datos.gov.co (sin clave): TRM oficial de la Superintendencia Financiera.
 - Los datos se guardan en el dispositivo y se actualizan cada 6 horas o al deslizar hacia abajo.

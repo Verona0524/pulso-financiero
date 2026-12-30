@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../market_state.dart';
 import '../newsletter/legal.dart' show recordatorioLegal;
 import '../newsletter/widgets.dart' show BoldText, Bullets, KeyValueTable;
+import '../ui/dollar_source.dart';
 import '../ui/format.dart';
 import '../ui/hourly_chart.dart';
 import '../ui/kit.dart';
@@ -184,7 +185,10 @@ class _LiveCardState extends State<_LiveCard> {
             ? m.dayChange('USD-COP')
             : pts == null || pts.length < 2
             ? null
-            : PriceChange.between(pts.first.price, q?.price ?? pts.last.price);
+            : PriceChange.between(
+                pts.first.price,
+                q?.source == MarketApi.yahoo ? q!.price : pts.last.price,
+              );
         String fecha(DateTime d) => '${d.day} ${monthShort(d)}';
         return PCard(
           padding: const EdgeInsets.all(20),
@@ -213,6 +217,8 @@ class _LiveCardState extends State<_LiveCard> {
                 const SizedBox(height: 4),
                 PesosChange(change.amount),
               ],
+              const SizedBox(height: 4),
+              DollarSource(m),
               if (trm != null) ...[
                 const SizedBox(height: 4),
                 Text(

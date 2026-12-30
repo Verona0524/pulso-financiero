@@ -150,7 +150,7 @@ class _ShellState extends State<Shell> {
             state: s,
             market: widget.market,
             onNavigate: go,
-            dollarTab: dollar == null ? 1 : 8,
+            dollarTab: dollar == null ? null : 8,
           ),
           MarketsScreen(market: widget.market),
           CountriesScreen(state: s),

@@ -5,22 +5,67 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../analytics/analytics.dart';
 import '../models.dart';
-import 'bis_api.dart';
+import 'bis_prices.dart';
 import 'countries.dart';
 import 'latest_releases.dart';
 import 'official_api.dart';
 import 'periods.dart';
+import 'rates_api.dart';
+import 'sdmx.dart';
+import 'source_http.dart';
+
+/// Un dato que no se pudo actualizar: qué país, qué dato y qué fuente falló.
+class SourceFailure {
+  final Country country;
+  final bool isRate;
+
+  /// true si la fuente ni siquiera contestó.
+  final bool noResponse;
+  final String detail;
+  const SourceFailure(
+    this.country, {
+    required this.isRate,
+    required this.noResponse,
+    this.detail = '',
+  });
+
+  @override
+  String toString() =>
+      '${country.code} ${isRate ? 'tasa' : 'inflación'}: $detail';
+}
+
+/// Resultado de actualizar todos los países.
+typedef Refreshed = ({
+  Map<String, CountrySnapshot> data,
+  List<SourceFailure> failures,
+
+  /// Ninguna fuente contestó: lo más probable es que no haya internet.
+  bool offline,
+});
 
 /// Descarga los datos y los guarda en caché para usarlos sin conexión.
+///
+/// Cada dato tiene su propia fuente, así que si una falla las demás siguen:
+///  - tasas: cada banco central ([RatesApi]);
+///  - inflación: el archivo del BIS ([BisPrices]) y, encima, la entidad de
+///    cada país ([OfficialApi]) y los comunicados que trae la app.
 class DataRepository {
-  final BisApi api;
+  final RatesApi rates;
   final OfficialApi official;
+  final BisPrices prices;
+  final DateTime Function() clock;
   static const _cacheKey = 'snapshots_v2';
+  static const _pricesKey = 'bis_precios_version';
   static const maxAge = Duration(hours: 6);
 
-  DataRepository([BisApi? api, OfficialApi? official])
-    : api = api ?? BisApi(),
-      official = official ?? OfficialApi();
+  DataRepository({
+    RatesApi? rates,
+    OfficialApi? official,
+    BisPrices? prices,
+    this.clock = DateTime.now,
+  }) : rates = rates ?? RatesApi(),
+       official = official ?? OfficialApi(),
+       prices = prices ?? BisPrices();
 
   /// Datos de respaldo que vienen dentro de la app (tool/respaldo_bis.py).
   static const _backupAsset = 'assets/respaldo/paises.json';
@@ -39,7 +84,7 @@ class DataRepository {
     return {
       for (final c in countries)
         if (_newest(saved[c.code], backup[c.code]) case final s?)
-          c.code: identical(s, backup[c.code]) ? _withReleases(s) : s,
+          c.code: identical(s, backup[c.code]) ? withReleases(s) : s,
     };
   }
 
@@ -49,7 +94,7 @@ class DataRepository {
   }
 
   /// Agrega al respaldo los comunicados oficiales que trae la app.
-  static CountrySnapshot _withReleases(CountrySnapshot s) {
+  static CountrySnapshot withReleases(CountrySnapshot s) {
     final (yoy, mom, source) = _mergeReleases(
       s.country.code,
       s.inflationYoY,
@@ -97,77 +142,119 @@ class DataRepository {
     }
   }
 
-  /// Descarga un país. Si una serie falla, conserva la de [prev]; si no hay
-  /// de dónde sacarla, lanza el error. En [failed] anota qué series fallaron.
+  /// Actualiza un país a partir de [prev]. Lo que falle conserva el dato
+  /// anterior y queda anotado en [failures].
+  ///
+  /// [download] trae los precios del archivo del BIS: null si no hay una
+  /// publicación nueva, o el fallo al pedirlo.
   Future<CountrySnapshot> fetchCountry(
     Country c, {
     CountrySnapshot? prev,
-    List<Object>? failed,
+    required Future<(PriceFile?, SourceException?)> download,
+    required List<SourceFailure> failures,
+    void Function()? onResponse,
   }) async {
-    Future<List<Observation>?> tryGet(Future<List<Observation>> f) async {
+    final cc = c.code.toLowerCase();
+    final now = clock();
+    final today = DateTime(now.year, now.month, now.day);
+
+    Future<List<Observation>?> getRates() async {
+      // Unos días de más, por si la última consulta cayó en festivo.
+      final last = prev?.latestPolicyRate?.date;
+      final from = last == null
+          ? DateTime(today.year - 6, today.month)
+          : DateTime(last.year, last.month, last.day - 10);
       try {
-        return await f;
-      } catch (e) {
-        if (prev == null) rethrow;
-        failed?.add(e);
+        final l = await rates.daily(c.code, from, today);
+        onResponse?.call();
+        return l;
+      } on SourceException catch (e) {
+        if (!e.noResponse) onResponse?.call();
+        Analytics.sourceError('tasa_$cc', e);
+        failures.add(
+          SourceFailure(
+            c,
+            isRate: true,
+            noResponse: e.noResponse,
+            detail: '$e',
+          ),
+        );
         return null;
       }
     }
 
-    final results = await Future.wait([
-      tryGet(api.policyRateMonthly(c.code)),
-      api
-          .policyRateDaily(c.code)
-          .then<List<Observation>?>((l) => l)
-          .catchError((_) => null),
-      tryGet(api.inflationYoY(c.code)),
-      tryGet(api.cpiIndex(c.code)),
-    ]);
-    final index = results[3];
-    var yoy = results[2] ?? prev!.inflationYoY;
-    var mom = index == null ? prev!.inflationMoM : monthOverMonth(index);
-    var source = results[2] == null ? prev!.inflationSource : 'BIS';
-
-    // 1) API oficial de la entidad (EE. UU., Brasil, Perú): dato del mismo día.
-    try {
-      final o = await official.fetch(c.code);
-      if (o != null) {
-        yoy = mergeMonthly(yoy, o.yoy);
-        mom = mergeMonthly(mom, o.mom);
-        if (o.yoy.isNotEmpty || o.mom.isNotEmpty) source = o.agency;
+    SourceException? officialError;
+    Future<OfficialSeries?> getOfficial() async {
+      try {
+        final o = await official.fetch(c.code, now: now);
+        if (o != null) onResponse?.call();
+        return o;
+      } on SourceException catch (e) {
+        if (!e.noResponse) onResponse?.call();
+        Analytics.sourceError('oficial_$cc', e);
+        officialError = e;
+        return null;
       }
-    } catch (e) {
-      // Si la API oficial falla, se usa el BIS.
-      Analytics.sourceError('oficial_${c.code.toLowerCase()}', e);
     }
 
-    // 2) Últimos comunicados oficiales guardados en la app.
-    (yoy, mom, source) = _mergeReleases(c.code, yoy, mom, source);
+    final (daily, o, (prices, fileError)) = await (
+      getRates(),
+      getOfficial(),
+      download,
+    ).wait;
+    final file = prices?.data[c.code];
 
-    final rates = results[0] ?? prev!.policyRate;
-    // Sin la serie diaria se conserva la anterior, salvo que la mensual ya
-    // traiga un mes más nuevo.
-    final oldDay = prev?.latestPolicyRate;
-    final keepDaily =
-        results[1] == null &&
-        oldDay != null &&
-        (rates.isEmpty ||
-            !monthKey(rates.last.date).isAfter(monthKey(oldDay.date)));
-    final daily = results[1] ?? const <Observation>[];
+    // Inflación: archivo del BIS, entidad oficial y comunicados de la app.
+    var yoy = file?.yoy ?? prev?.inflationYoY ?? const <Observation>[];
+    var mom = file == null
+        ? prev?.inflationMoM ?? const <Observation>[]
+        : monthOverMonth(file.index);
+    var source = file == null ? prev?.inflationSource ?? '' : 'BIS';
+    if (o != null) {
+      List<Observation> add(List<Observation> base, List<Observation> extra) =>
+          mergeMonthly(base, [
+            for (final x in extra)
+              if (!o.onlyNew ||
+                  base.isEmpty ||
+                  monthKey(x.date).isAfter(monthKey(base.last.date)))
+                x,
+          ]);
+      yoy = add(yoy, o.yoy);
+      mom = add(mom, o.mom);
+      source = o.agency;
+    }
+    (yoy, mom, source) = _mergeReleases(c.code, yoy, mom, source);
+    // Basta una de las dos fuentes de inflación para estar al día.
+    if (fileError != null && o == null) {
+      failures.add(
+        SourceFailure(
+          c,
+          isRate: false,
+          noResponse:
+              fileError.noResponse && (officialError?.noResponse ?? true),
+          detail: '${officialError ?? fileError}',
+        ),
+      );
+    }
+
+    final r = daily == null
+        ? (
+            monthly: prev?.policyRate ?? const <Observation>[],
+            latest: prev?.latestPolicyRate,
+            changes: prev?.rateChanges ?? const <Observation>[],
+          )
+        : mergeRates(prev, daily, today);
+    final upToDate = daily != null && (fileError == null || o != null);
     return CountrySnapshot(
       country: c,
-      policyRate: rates,
-      latestPolicyRate: keepDaily
-          ? oldDay
-          : (daily.isEmpty ? null : daily.last),
+      policyRate: r.monthly,
+      latestPolicyRate: r.latest,
       inflationYoY: yoy,
       inflationMoM: mom,
-      rateChanges: keepDaily ? prev!.rateChanges : rateChangesFrom(daily),
+      rateChanges: r.changes,
       inflationSource: source,
       // Si algo quedó sin actualizar, conserva la fecha de los datos viejos.
-      fetchedAt: results[0] == null || results[2] == null || index == null
-          ? prev!.fetchedAt
-          : DateTime.now(),
+      fetchedAt: upToDate || prev == null ? now : prev.fetchedAt,
     );
   }
 
@@ -191,33 +278,51 @@ class DataRepository {
     return (yoy, mom, source);
   }
 
-  /// Actualiza todos los países. Si alguno falla, conserva el dato en caché.
-  Future<(Map<String, CountrySnapshot>, List<String>)> refreshAll(
-    Map<String, CountrySnapshot> current,
-  ) async {
+  /// Actualiza todos los países. Lo que falle conserva el dato guardado.
+  Future<Refreshed> refreshAll(Map<String, CountrySnapshot> current) async {
     final next = Map<String, CountrySnapshot>.from(current);
-    final errors = <String>[];
-    api.reset();
+    final failures = <SourceFailure>[];
+    var answered = false;
+    void onResponse() => answered = true;
+
+    final prefs = await SharedPreferences.getInstance();
+    Future<(PriceFile?, SourceException?)> getFile() async {
+      try {
+        final file = await prices.fetch(
+          // Sin datos guardados se baja siempre.
+          known: prefs.getString(_cacheKey) == null
+              ? null
+              : prefs.getString(_pricesKey),
+        );
+        onResponse();
+        return (file, null);
+      } catch (e) {
+        final error = e is SourceException ? e : SourceException('$e');
+        if (!error.noResponse) onResponse();
+        Analytics.sourceError('bis_precios', e);
+        return (null, error);
+      }
+    }
+
+    final download = getFile();
     await Future.wait(
       countries.map((c) async {
-        try {
-          final failed = <Object>[];
-          next[c.code] = await fetchCountry(
-            c,
-            prev: current[c.code],
-            failed: failed,
-          );
-          if (failed.isNotEmpty) {
-            errors.add('${c.name}: ${failed.first}');
-            Analytics.sourceError('bis_${c.code.toLowerCase()}', failed.first);
-          }
-        } catch (e) {
-          errors.add('${c.name}: $e');
-          Analytics.sourceError('bis_${c.code.toLowerCase()}', e);
-        }
+        next[c.code] = await fetchCountry(
+          c,
+          prev: current[c.code],
+          download: download,
+          failures: failures,
+          onResponse: onResponse,
+        );
       }),
     );
     await _save(next);
-    return (next, errors);
+    final (file, _) = await download;
+    if (file != null) await prefs.setString(_pricesKey, file.version);
+    return (
+      data: next,
+      failures: failures,
+      offline: !answered && failures.isNotEmpty,
+    );
   }
 }
