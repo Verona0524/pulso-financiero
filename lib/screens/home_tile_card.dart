@@ -151,7 +151,7 @@ class HomeTileCard extends StatelessWidget {
       ),
       note: failed
           ? Text(
-              tr('Sin conexión con la fuente', 'Source not responding'),
+              tr('La fuente no responde', 'Source not responding'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,

@@ -14,15 +14,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pulso_financiero/app_state.dart';
 import 'package:pulso_financiero/i18n.dart';
-import 'package:pulso_financiero/data/bis_api.dart';
-import 'package:pulso_financiero/data/official_api.dart';
+import 'package:pulso_financiero/data/sdmx.dart';
 import 'package:pulso_financiero/data/market_api.dart';
-import 'package:pulso_financiero/data/repository.dart';
 import 'package:pulso_financiero/main.dart';
 import 'package:pulso_financiero/market_state.dart';
+import 'package:pulso_financiero/models.dart';
 import 'package:pulso_financiero/newsletter/newsletter_state.dart';
 
 import 'dart:convert';
+
+import '../fakes.dart';
 
 Future<void> loadFonts() async {
   Future<void> load(String family, List<String> files) async {
@@ -46,14 +47,6 @@ Future<void> loadFonts() async {
   ]);
 }
 
-String xml(List<String> periods, List<double> values) {
-  final b = StringBuffer('<message:StructureSpecificData><DataSet><Series>');
-  for (var i = 0; i < periods.length; i++) {
-    b.write('<Obs TIME_PERIOD="${periods[i]}" OBS_VALUE="${values[i]}"/>');
-  }
-  return '$b</Series></DataSet></message:StructureSpecificData>';
-}
-
 List<String> months(int n) {
   final out = <String>[];
   var d = DateTime(2026, 10);
@@ -75,68 +68,50 @@ const sample = {
   'PE': (2.0, 4.25, 7.75),
 };
 
-http.Client fakeBis() => MockClient((req) async {
-  final path = req.url.path;
-  final cc = RegExp(r'/[DM]\.([A-Z]{2})').firstMatch(path)![1]!;
+CountrySeries exampleSeries(String cc) {
   final (infl, rate, rateStart) = sample[cc]!;
+  List<Observation> obs(List<String> p, double Function(int) v) => [
+    for (var i = 0; i < p.length; i++) Observation(parsePeriod(p[i])!, v(i)),
+  ];
   final ms = months(120);
-  if (path.contains('WS_CBPOL/D.')) {
-    // Algunas decisiones a lo largo de 2025-2026.
-    final steps = [
-      rateStart,
-      rateStart - 0.5,
-      rateStart - 1.0,
-      rate + 0.25,
-      rate,
-    ];
-    final days = [
-      '2025-01-02',
-      '2025-03-31',
-      '2025-10-31',
-      '2026-04-30',
-      '2026-10-30',
-    ];
-    final ds = <String>[];
-    final vs = <double>[];
-    for (var i = 0; i < days.length; i++) {
-      ds.add(days[i]);
-      vs.add(steps[i]);
-    }
-    ds.add('2026-12-05');
-    vs.add(rate);
-    return http.Response(xml(ds, vs), 200);
-  }
-  if (path.contains('WS_CBPOL/M.')) {
-    final ms2 = [...ms, '2026-11'];
-    return http.Response(
-      xml(ms2, [
-        for (var i = 0; i < ms2.length; i++)
-          ((rateStart + (rate - rateStart) * i / (ms2.length - 1)) * 4)
-                  .roundToDouble() /
-              4,
-      ]),
-      200,
-    );
-  }
-  if (path.contains('.771')) {
-    return http.Response(
-      xml(ms, [
-        for (var i = 0; i < ms.length; i++)
-          infl + 4 * (1 - i / ms.length) + 0.4 * ((i % 5) - 2) / 2,
-      ]),
-      200,
-    );
-  }
-  final ms2 = months(121);
+  // Algunas decisiones a lo largo de 2025-2026.
+  final steps = [
+    rateStart,
+    rateStart - 0.5,
+    rateStart - 1.0,
+    rate + 0.25,
+    rate,
+    rate,
+  ];
+  final days = [
+    '2025-01-02',
+    '2025-03-31',
+    '2025-10-31',
+    '2026-04-30',
+    '2026-10-30',
+    '2026-12-05',
+  ];
+  final ms2 = [...ms, '2026-11'];
   var idx = 100.0;
-  return http.Response(
-    xml(ms2, [
-      for (var i = 0; i < ms2.length; i++)
-        idx = idx * (1 + (0.2 + 0.25 * ((i * 7) % 5) / 4) / 100),
-    ]),
-    200,
+  return (
+    daily: obs(days, (i) => steps[i]),
+    monthly: obs(
+      ms2,
+      (i) =>
+          ((rateStart + (rate - rateStart) * i / (ms2.length - 1)) * 4)
+              .roundToDouble() /
+          4,
+    ),
+    yoy: obs(
+      ms,
+      (i) => infl + 4 * (1 - i / ms.length) + 0.4 * ((i % 5) - 2) / 2,
+    ),
+    index: obs(
+      months(121),
+      (i) => idx = idx * (1 + (0.2 + 0.25 * ((i * 7) % 5) / 4) / 100),
+    ),
   );
-});
+}
 
 int _tick = 0;
 http.Client fakeMarkets() => MockClient((req) async {
@@ -419,12 +394,7 @@ Future<NewsletterState> newsletter() async {
 
 Future<(AppState, MarketState)> setup(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
-  final state = AppState(
-    DataRepository(
-      BisApi(fakeBis()),
-      OfficialApi(MockClient((_) async => http.Response('', 503))),
-    ),
-  );
+  final state = AppState(FakeRepo(exampleSeries));
   final market = MarketState(
     api: MarketApi(fakeMarkets(), () => DateTime.utc(2026, 12, 15, 15, 20)),
   );

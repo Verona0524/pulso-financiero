@@ -207,11 +207,13 @@ class _CountryDetailScreenState extends State<CountryDetailScreen> {
                       Text(
                         tr(
                           'Fuentes: ${country.cpiAgency.isEmpty ? '' : '${country.cpiAgency} y '}'
-                              'Banco de Pagos Internacionales (BIS). El BIS puede '
+                              '${country.centralBank}. El historial de inflación viene '
+                              'del Banco de Pagos Internacionales (BIS), que puede '
                               'tardar unos días; por eso el último mes se toma del '
                               'comunicado oficial.',
                           'Sources: ${country.cpiAgency.isEmpty ? '' : '${country.cpiAgency} and '}'
-                              'the Bank for International Settlements (BIS). BIS can '
+                              '${country.centralBank}. Inflation history comes from '
+                              'the Bank for International Settlements (BIS), which can '
                               'take a few days, so the latest month comes from the '
                               'official release.',
                         ),

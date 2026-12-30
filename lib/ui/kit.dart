@@ -505,7 +505,16 @@ class ErrorNote extends StatelessWidget {
   final String title;
   final String? detail;
   final VoidCallback? onRetry;
-  const ErrorNote(this.title, {super.key, this.detail, this.onRetry});
+
+  /// La nube tachada solo sale cuando no hay internet.
+  final bool offline;
+  const ErrorNote(
+    this.title, {
+    super.key,
+    this.detail,
+    this.onRetry,
+    this.offline = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -521,7 +530,11 @@ class ErrorNote extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded, color: p.down, size: 20),
+          Icon(
+            offline ? Icons.cloud_off_rounded : Icons.info_outline_rounded,
+            color: p.down,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -532,7 +545,7 @@ class ErrorNote extends StatelessWidget {
                   Text(
                     detail!,
                     style: t.bodySmall,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
               ],

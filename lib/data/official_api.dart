@@ -3,16 +3,23 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
+import 'rates_api.dart' show parseBanxico;
+import 'sdmx.dart';
+import 'source_http.dart';
 
 /// Inflación leída directamente de la entidad oficial (sin clave).
 class OfficialSeries {
   final List<Observation> yoy;
   final List<Observation> mom;
   final String agency;
+
+  /// true si la fuente redondea más que el BIS: solo aporta los meses nuevos.
+  final bool onlyNew;
   const OfficialSeries({
     required this.yoy,
     required this.mom,
     required this.agency,
+    this.onlyNew = false,
   });
 }
 
@@ -21,34 +28,78 @@ class OfficialSeries {
 ///  - Brasil: Banco Central do Brasil, SGS 433 (IPCA mensual) y 13522
 ///    (IPCA acumulado 12 meses).
 ///  - Perú: BCRP, serie PN01271PM (IPC Lima, variación mensual).
+///  - México: Banxico, SP30578 (anual) y SP1 (índice), con datos del INEGI.
+///  - Zona euro: BCE, conjunto HICP, con datos de Eurostat.
 /// Estas fuentes traen el dato el mismo día en que se publica.
 class OfficialApi {
   final http.Client _client;
-  OfficialApi([http.Client? client]) : _client = client ?? http.Client();
+  final Duration retryWait;
+  OfficialApi([
+    http.Client? client,
+    this.retryWait = const Duration(seconds: 1),
+  ]) : _client = client ?? http.Client();
 
-  static const supported = {'US', 'BR', 'PE'};
-
-  Future<OfficialSeries?> fetch(String cc, {DateTime? now}) {
-    switch (cc) {
-      case 'US':
-        return bls();
-      case 'BR':
-        return bcb();
-      case 'PE':
-        return bcrp(now ?? DateTime.now());
+  /// Devuelve null si el país no tiene fuente directa. Lanza
+  /// [SourceException] si la fuente falla o contesta sin datos.
+  Future<OfficialSeries?> fetch(String cc, {DateTime? now}) async {
+    try {
+      final s = await switch (cc) {
+        'US' => bls(),
+        'BR' => bcb(),
+        'PE' => bcrp(now ?? DateTime.now()),
+        'MX' => banxico(),
+        'XM' => ecb(),
+        _ => Future<OfficialSeries?>.value(null),
+      };
+      if (s != null && s.yoy.isEmpty && s.mom.isEmpty) {
+        throw SourceException('La fuente oficial de $cc no trajo datos');
+      }
+      return s;
+    } on SourceException {
+      rethrow;
+    } catch (e) {
+      throw SourceException('Respuesta inesperada de la fuente de $cc: $e');
     }
-    return Future.value(null);
   }
 
-  Future<String> _get(String url) async {
-    final res = await _client
-        .get(Uri.parse(url))
-        .timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) {
-      throw Exception('$url respondió ${res.statusCode}');
-    }
-    return utf8.decode(res.bodyBytes);
+  Future<String> _get(String url) =>
+      sourceText(_client, Uri.parse(url), retryWait: retryWait);
+
+  Future<OfficialSeries> banxico() async {
+    String url(String s) =>
+        'https://www.banxico.org.mx/SieInternet/consultaSerieGrafica.do'
+        '?s=$s,CP151,1&versionSerie=LA-MAS-RECIENTE&l=es';
+    // Future.wait conserva el error original de la fuente.
+    final [yoy, index] = await Future.wait([
+      _get(url('SP30578')),
+      _get(url('SP1')),
+    ]);
+    return OfficialSeries(
+      yoy: _last(parseBanxico(yoy), 36),
+      mom: monthOverMonth(_last(parseBanxico(index), 37)),
+      agency: 'INEGI',
+      onlyNew: true,
+    );
   }
+
+  Future<OfficialSeries> ecb() async {
+    String url(String s) =>
+        'https://data-api.ecb.europa.eu/service/data/HICP/M.U2.N.000000.4D0.$s'
+        '?lastNObservations=37&format=csvdata&detail=dataonly';
+    final [yoy, index] = await Future.wait([
+      _get(url('ANR')),
+      _get(url('INX')),
+    ]);
+    return OfficialSeries(
+      yoy: parseSdmxCsv(yoy),
+      mom: monthOverMonth(parseSdmxCsv(index)),
+      agency: 'Eurostat',
+      onlyNew: true,
+    );
+  }
+
+  static List<Observation> _last(List<Observation> l, int n) =>
+      l.length > n ? l.sublist(l.length - n) : l;
 
   Future<OfficialSeries> bls() async {
     final body = await _get(
@@ -57,12 +108,13 @@ class OfficialApi {
     return parseBls(body);
   }
 
+  /// El BCB no entrega más de 20 valores en esta consulta.
   Future<OfficialSeries> bcb() async {
     final mom = await _get(
-      'https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados/ultimos/36?formato=json',
+      'https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados/ultimos/20?formato=json',
     );
     final yoy = await _get(
-      'https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/36?formato=json',
+      'https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/20?formato=json',
     );
     return OfficialSeries(
       mom: parseBcb(mom),
