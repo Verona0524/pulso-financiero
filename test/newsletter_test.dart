@@ -281,15 +281,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EJEMPLO: el dólar se toma un respiro'), findsOneWidget);
     for (final t in ['ANDC', 'NMBS', 'ORBV']) {
-      expect(find.text(t), findsWidgets);
+      expect(find.textContaining('· $t'), findsOneWidget);
     }
     expect(find.text('SUBVALORADA'), findsOneWidget);
     expect(find.text('PRECIO JUSTO'), findsOneWidget);
     expect(find.text('SOBREVALORADA'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('ANDC').first);
+    await tester.ensureVisible(find.textContaining('· ANDC'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ANDC').first);
+    await tester.tap(find.textContaining('· ANDC'));
     await tester.pumpAndSettle();
     expect(find.text('Andina Café Co.'), findsOneWidget);
     expect(find.textContaining('La última vez'), findsOneWidget);

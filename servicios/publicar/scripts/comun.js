@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,19 @@ export const esFecha = (s) => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
 };
+
+const MAX_AUDIO = 24 * 1024 * 1024; // Cloudflare acepta archivos de hasta 25 MB.
+
+/** Revisa un audio .m4a y devuelve el nombre con el que se publica. */
+export function nombreAudio(archivo, fecha) {
+  if (!existsSync(archivo)) throw new Error(`No existe el audio ${archivo}.`);
+  if (statSync(archivo).size > MAX_AUDIO) throw new Error('El audio pesa más de 24 MB.');
+  const bytes = readFileSync(archivo);
+  if (bytes.toString('latin1', 4, 8) !== 'ftyp') throw new Error('El audio debe ser .m4a.');
+  // La huella cambia si se vuelve a grabar: así la app no usa uno viejo guardado.
+  const huella = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+  return `audio-${fecha}-${huella}.m4a`;
+}
 
 /** Sube [carpeta] al proyecto [proyecto] y devuelve su dirección. */
 export function subir(proyecto, carpeta, extra = []) {

@@ -166,6 +166,11 @@ class NewsletterCompanyScreen extends StatelessWidget {
               section('Qué hace', BoldText(e.queHace, style: t.bodyLarge)),
             if (e.quePaso.isNotEmpty)
               section('Qué pasó', BoldText(e.quePaso, style: t.bodyLarge)),
+            if (e.rotoORuido.isNotEmpty)
+              section(
+                '¿Está roto o es ruido?',
+                BoldText(e.rotoORuido, style: t.bodyLarge),
+              ),
             if (e.loBueno.isNotEmpty)
               section(
                 'Lo bueno',
@@ -297,6 +302,9 @@ class NewsletterCompanyScreen extends StatelessWidget {
                 ),
               ),
 
+            if (e.numerosLimpios.isNotEmpty)
+              section('Números limpios', Bullets(e.numerosLimpios)),
+
             // Dato curioso: el cálculo al revés
             if (e.calculoAlReves.isNotEmpty)
               section(
@@ -316,6 +324,15 @@ class NewsletterCompanyScreen extends StatelessWidget {
                 ),
               ),
 
+            if (e.riesgos.isNotEmpty)
+              section(
+                'Riesgos',
+                Bullets(
+                  e.riesgos,
+                  color: p.warn,
+                  icon: Icons.warning_amber_rounded,
+                ),
+              ),
             if (e.cifrasAVigilar.isNotEmpty)
               section(
                 'Cifras a vigilar',

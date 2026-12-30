@@ -68,6 +68,12 @@ String? _s(Object? v) {
   return s.isEmpty ? null : s;
 }
 
+/// Solo direcciones https completas; cualquier otra cosa se ignora.
+String? _https(Object? v) {
+  final u = Uri.tryParse(_s(v) ?? '');
+  return u != null && u.isScheme('https') && u.host.isNotEmpty ? '$u' : null;
+}
+
 List<String> _list(Object? v) {
   if (v is List) return [for (final x in v) ?_s(x)];
   final s = _s(v);
@@ -222,6 +228,13 @@ class Empresa {
   // Texto
   final String queHace;
   final String quePaso;
+
+  /// ¿El negocio está roto o es ruido pasajero?
+  final String rotoORuido;
+  final List<String> riesgos;
+
+  /// Aclaraciones bajo la tabla de valor (opcional).
+  final List<String> numerosLimpios;
   final List<String> loBueno;
   final List<String> loQuePreocupa;
 
@@ -254,6 +267,9 @@ class Empresa {
     this.max52s,
     this.queHace = '',
     this.quePaso = '',
+    this.rotoORuido = '',
+    this.riesgos = const [],
+    this.numerosLimpios = const [],
     this.loBueno = const [],
     this.loQuePreocupa = const [],
     this.tasaDescuentoPct,
@@ -298,6 +314,9 @@ class Empresa {
       max52s: _d(rango['max']),
       queHace: _s(j['que_hace']) ?? '',
       quePaso: _s(j['que_paso']) ?? '',
+      rotoORuido: _s(j['roto_o_ruido']) ?? '',
+      riesgos: _list(j['riesgos']),
+      numerosLimpios: _list(j['numeros_limpios']),
       loBueno: _list(j['lo_bueno']),
       loQuePreocupa: _list(j['lo_que_preocupa']),
       tasaDescuentoPct: _d(val['tasa_descuento_pct']),
@@ -338,6 +357,9 @@ class Empresa {
       'rango_52s': {'min': ?min52s, 'max': ?max52s},
     'que_hace': queHace,
     'que_paso': quePaso,
+    if (rotoORuido.isNotEmpty) 'roto_o_ruido': rotoORuido,
+    if (riesgos.isNotEmpty) 'riesgos': riesgos,
+    if (numerosLimpios.isNotEmpty) 'numeros_limpios': numerosLimpios,
     'lo_bueno': loBueno,
     'lo_que_preocupa': loQuePreocupa,
     'valoracion': {
@@ -373,6 +395,9 @@ class Edicion {
   final String leccionTexto;
   final String cierre;
 
+  /// Dirección https del audio con la edición leída, si ya se grabó.
+  final String? audio;
+
   /// `true` cuando Jhon dio "Publicar" (o viene así en el feed público).
   final bool publicada;
   final DateTime? publicadaEn;
@@ -388,6 +413,7 @@ class Edicion {
     this.leccionTitulo = '',
     this.leccionTexto = '',
     this.cierre = '',
+    this.audio,
     this.publicada = false,
     this.publicadaEn,
   });
@@ -408,6 +434,7 @@ class Edicion {
     leccionTitulo: leccionTitulo,
     leccionTexto: leccionTexto,
     cierre: cierre,
+    audio: audio,
     publicada: publicada ?? this.publicada,
     publicadaEn: publicadaEn ?? this.publicadaEn,
   );
@@ -442,6 +469,7 @@ class Edicion {
       leccionTitulo: _s(leccion['titulo']) ?? '',
       leccionTexto: _s(leccion['texto']) ?? '',
       cierre: _s(j['cierre']) ?? '',
+      audio: _https(j['audio']),
       publicada: j['publicada'] == true,
       publicadaEn: _date(j['publicada_en']),
     );
@@ -458,6 +486,7 @@ class Edicion {
     'empresas': [for (final e in empresas) e.toJson()],
     'leccion': {'titulo': leccionTitulo, 'texto': leccionTexto},
     'cierre': cierre,
+    'audio': ?audio,
     'publicada': publicada,
     if (publicadaEn != null) 'publicada_en': publicadaEn!.toIso8601String(),
   };

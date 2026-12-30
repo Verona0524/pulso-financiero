@@ -7,9 +7,10 @@
 // La clave se crea en el Mac, nunca se muestra en pantalla y no entra al repositorio.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { copiarAudios, leerGuardada } from './newsletter.js';
 import { comprobar, correr, datos, esFecha, leerJson, subir } from './comun.js';
 
 const MAX_LECTURAS = 60;
@@ -46,15 +47,29 @@ function guardarPrivado(archivo, texto) {
   chmodSync(archivo, 0o600);
 }
 
-async function publicar(base, historial) {
-  // Las dos carpetas van separadas: la clave no puede subirse como archivo.
+/** Ediciones que Jhon revisa antes de publicarlas (scripts/para-revisar.js). */
+export function armarPrivado(base, historial) {
   const privado = join(base, 'privado');
-  const claveArchivo = join(base, 'clave.json');
+  const origen = join(base, 'ediciones');
+  const ediciones = (existsSync(origen) ? readdirSync(origen) : [])
+    .filter((f) => /^newsletter-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .sort()
+    .reverse()
+    .map((f) => leerGuardada(origen, f));
   rmSync(privado, { recursive: true, force: true });
   mkdirSync(privado, { recursive: true, mode: 0o700 });
   writeFileSync(join(privado, 'dolar.json'), JSON.stringify(historial[0]));
   writeFileSync(join(privado, 'historial.json'), JSON.stringify(historial));
+  writeFileSync(join(privado, 'ediciones.json'), JSON.stringify({ ediciones }));
+  copiarAudios(origen, privado, ediciones);
+  return ediciones;
+}
 
+export async function publicar(base, historial) {
+  // Las dos carpetas van separadas: la clave no puede subirse como archivo.
+  const ediciones = armarPrivado(base, historial);
+  const privado = join(base, 'privado');
+  const claveArchivo = join(base, 'clave.json');
   if (!existsSync(claveArchivo)) {
     guardarPrivado(claveArchivo, JSON.stringify({ CLAVE: randomBytes(32).toString('base64url') }));
   }
@@ -66,7 +81,19 @@ async function publicar(base, historial) {
   const bien = await comprobar(enlace, async (r) =>
     r.ok && (await r.json())[0]?.generado === historial[0].generado);
   if (!bien) throw new Error('Se subió, pero el enlace todavía no entrega la lectura. Revísalo.');
-  for (const ruta of ['dolar.json', 'historial.json', 'clave-equivocada/dolar.json']) {
+  const secreta = (f) => `${url}/${CLAVE}/${f}`;
+  if (!(await comprobar(secreta('ediciones.json'), async (r) =>
+    r.ok && (await r.json()).ediciones.length === ediciones.length))) {
+    throw new Error('Se subió, pero las ediciones para revisar no se ven todavía.');
+  }
+  const audios = ediciones.map((e) => e.audio).filter(Boolean);
+  for (const a of audios) {
+    if (!(await comprobar(secreta(a), (r) => r.ok && r.headers.get('content-type') === 'audio/mp4'))) {
+      throw new Error('Se subió, pero el audio no se puede bajar todavía.');
+    }
+  }
+  for (const ruta of ['dolar.json', 'historial.json', 'clave-equivocada/dolar.json',
+    'ediciones.json', 'clave-equivocada/ediciones.json', ...audios]) {
     if (!(await comprobar(`${url}/${ruta}`, (r) => r.status === 404, { intentos: 2 }))) {
       throw new Error('ATENCIÓN: sin la clave no respondió "No existe". Revísalo antes de usarlo.');
     }

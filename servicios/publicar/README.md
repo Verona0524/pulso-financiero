@@ -65,3 +65,14 @@ Para borrar todo: `npx wrangler@4.177.0 delete --name pulso-newsletter` (o `puls
 ## Pruebas
 
 `npm test` no instala ni publica nada.
+
+## Edición para revisar (solo Jhon)
+
+```sh
+node scripts/para-revisar.js edicion.json --audio voz.m4a   # en su dirección secreta
+node scripts/para-revisar.js --quitar 2026-12-29
+```
+
+Sale en su versión de la app con el aviso "Solo tú la ves". No entra al feed público:
+publicarla sigue siendo `newsletter.js … --publicar FECHA`. El audio se graba con
+[`servicios/voz`](../voz/README.md).

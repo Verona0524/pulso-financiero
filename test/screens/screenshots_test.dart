@@ -701,7 +701,7 @@ void main() {
       const Size(390, 2900),
       tab: 5,
       then: () async {
-        await t.tap(find.text('ANDC').first);
+        await t.tap(find.textContaining('· ANDC'));
         await t.pump(const Duration(milliseconds: 500));
         await t.pump(const Duration(milliseconds: 500));
       },

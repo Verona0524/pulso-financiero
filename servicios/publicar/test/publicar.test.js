@@ -109,7 +109,8 @@ test('la clave del dólar no se muestra ni entra en la carpeta que se sube', () 
   assert.equal(statSync(join(base, 'clave.json')).mode & 0o777, 0o600);
   assert.ok(!(r.stdout + r.stderr).includes(CLAVE));
   assert.ok(!readFileSync(join(dir, 'npx.txt'), 'utf8').includes(CLAVE));
-  assert.deepEqual(readdirSync(join(base, 'privado')).sort(), ['dolar.json', 'historial.json']);
+  assert.deepEqual(readdirSync(join(base, 'privado')).sort(),
+    ['dolar.json', 'ediciones.json', 'historial.json']);
 });
 
 test('el archivo para compilar la app lleva el enlace, privado y sin mostrarlo', () => {
@@ -148,4 +149,28 @@ test('el dólar solo se entrega con la clave correcta', async () => {
   assert.equal(await pedir(`/${CLAVE}/dolar.json`, env, { method: 'POST' }), 404);
   assert.equal(await pedir('/undefined/dolar.json', { ...env, CLAVE: undefined }), 404);
   assert.equal(await pedir('//dolar.json', { ...env, CLAVE: '' }), 404);
+});
+
+test('la edición para revisar lleva su audio y no entra al feed público', async () => {
+  const { mkdtempSync, writeFileSync: w, readdirSync: ls, readFileSync: rd } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join: j } = await import('node:path');
+  const { guardarEdicion, armarFeed: feed } = await import('../scripts/newsletter.js');
+  const { armarPrivado } = await import('../scripts/dolar.js');
+  const base = mkdtempSync(j(tmpdir(), 'pulso-'));
+  const voz = j(base, 'voz.m4a');
+  w(voz, Buffer.from('\0\0\0\x20ftypM4A audio'));
+  const ed = (fecha) => ({ fecha, estado: 'APROBADA', titulo: 'T', empresas: [{ ticker: 'BCO' }] });
+  guardarEdicion(j(base, 'ediciones'), ed('2026-12-29'), voz);
+  const [e] = armarPrivado(base, [{ generado: 'x' }]);
+  assert.match(e.audio, /^audio-2026-12-29-[0-9a-f]{8}\.m4a$/);
+  assert.deepEqual(ls(j(base, 'privado')).sort(),
+    [e.audio, 'dolar.json', 'ediciones.json', 'historial.json'].sort());
+  guardarEdicion(j(base, 'pub'), ed('2026-12-23'));
+  feed(j(base, 'pub'), j(base, 'publico'));
+  const publico = rd(j(base, 'publico', 'feed.json'), 'utf8');
+  assert.ok(!publico.includes('2026-12-29'));
+  assert.ok(!publico.includes('audio'));
+  w(voz, 'esto no es audio');
+  assert.throws(() => guardarEdicion(j(base, 'pub'), ed('2026-12-23'), voz), /m4a/);
 });

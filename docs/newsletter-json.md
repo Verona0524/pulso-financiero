@@ -122,3 +122,11 @@ hay que ajustarlos a como se llamen en el código real de los agentes.
    a la dirección de "Servicio de suscripción". Ese servicio (Brevo, Resend, Mailchimp…) es el que
    manda el correo de doble confirmación y pone el enlace de baja. Mientras no haya dirección,
    la app dice que las suscripciones abren pronto.
+
+## Campos agregados
+
+- `audio` (opcional): audio `.m4a` de la edición. En el feed puede ser el nombre del
+  archivo, que se busca junto al feed, o una dirección https. Con él aparece el botón
+  "Escuchar". Lo ponen los guiones de `servicios/publicar`, no el agente.
+- Por empresa: `roto_o_ruido` (texto), `riesgos` (lista) y `numeros_limpios` (lista,
+  opcional, va debajo de "Cuánto vale").

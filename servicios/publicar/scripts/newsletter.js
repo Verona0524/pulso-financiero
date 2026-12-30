@@ -1,14 +1,16 @@
 // Newsletter pública.
 //   node scripts/newsletter.js edicion.json                        revisa y muestra; no publica
 //   node scripts/newsletter.js edicion.json --publicar 2026-12-23  publica esa edición
+//        … --publicar 2026-12-23 --audio voz.m4a                 con botón Escuchar
 //   node scripts/newsletter.js --retirar 2026-12-23                la quita de internet
 // Publicar exige repetir la fecha: es la edición que Jhon aprobó, y ninguna otra.
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { comprobar, correr, datos, esFecha, leerJson, subir } from './comun.js';
+import { comprobar, correr, datos, esFecha, leerJson, nombreAudio, subir } from './comun.js';
 
 const MAX_EDICIONES = 52;
+export const ES_AUDIO = /^audio-\d{4}-\d{2}-\d{2}-[0-9a-f]{8}\.m4a$/;
 const CAMPOS = [
   'version', 'fecha', 'estado', 'titulo', 'subtitulo', 'semana_en_3_lineas',
   'dolar', 'empresas', 'leccion', 'cierre',
@@ -46,6 +48,34 @@ export function revisarEdicion(ed) {
   return Object.fromEntries(CAMPOS.filter((k) => k in ed).map((k) => [k, ed[k]]));
 }
 
+/** Lee una edición guardada; conserva su audio solo si el archivo está al lado. */
+export function leerGuardada(origen, archivo) {
+  const cruda = leerJson(join(origen, archivo));
+  const ed = revisarEdicion(cruda);
+  if (ES_AUDIO.test(cruda.audio ?? '') && existsSync(join(origen, cruda.audio))) {
+    ed.audio = cruda.audio;
+  }
+  return ed;
+}
+
+/** Guarda la edición (y su audio) para publicarla. */
+export function guardarEdicion(origen, ed, audio) {
+  mkdirSync(origen, { recursive: true, mode: 0o700 });
+  const extra = {};
+  if (audio) {
+    extra.audio = nombreAudio(audio, ed.fecha);
+    copyFileSync(audio, join(origen, extra.audio));
+  }
+  writeFileSync(join(origen, `newsletter-${ed.fecha}.json`), JSON.stringify({ ...ed, ...extra }));
+}
+
+/** Copia a [destino] los audios que usan las [ediciones]. */
+export function copiarAudios(origen, destino, ediciones) {
+  for (const e of ediciones) {
+    if (e.audio) copyFileSync(join(origen, e.audio), join(destino, e.audio));
+  }
+}
+
 /** Reescribe feed.json con las ediciones guardadas, de la más nueva a la más vieja. */
 export function armarFeed(origen, publico) {
   const ediciones = readdirSync(origen)
@@ -53,10 +83,11 @@ export function armarFeed(origen, publico) {
     .sort()
     .reverse()
     .slice(0, MAX_EDICIONES)
-    .map((f) => revisarEdicion(leerJson(join(origen, f))));
+    .map((f) => leerGuardada(origen, f));
   // La carpeta pública se rehace entera: solo sale lo que se escribe aquí.
   rmSync(publico, { recursive: true, force: true });
   mkdirSync(publico, { recursive: true });
+  copiarAudios(origen, publico, ediciones);
   writeFileSync(join(publico, 'feed.json'), JSON.stringify({ ediciones }));
   writeFileSync(join(publico, '_headers'), '/feed.json\n  Cache-Control: public, max-age=300\n');
   return ediciones;
@@ -88,10 +119,11 @@ export async function main(args) {
     await publicar(origen, publico);
     return;
   }
-  const [archivo, opcion, fecha] = args;
-  if (!archivo || archivo.startsWith('--') || ![1, 3].includes(args.length) ||
-      (args.length === 3 && opcion !== '--publicar')) {
-    throw new Error('Uso: node scripts/newsletter.js edicion.json [--publicar AAAA-MM-DD]\n' +
+  const [archivo, opcion, fecha, conAudio, audio] = args;
+  if (!archivo || archivo.startsWith('--') || ![1, 3, 5].includes(args.length) ||
+      (args.length >= 3 && opcion !== '--publicar') ||
+      (args.length === 5 && conAudio !== '--audio')) {
+    throw new Error('Uso: node scripts/newsletter.js edicion.json [--publicar AAAA-MM-DD [--audio voz.m4a]]\n' +
       '     node scripts/newsletter.js --retirar AAAA-MM-DD');
   }
   const ed = revisarEdicion(leerJson(archivo));
@@ -104,8 +136,7 @@ export async function main(args) {
   if (fecha !== ed.fecha) {
     throw new Error(`Pediste publicar la del ${fecha}, pero el archivo es la del ${ed.fecha}.`);
   }
-  mkdirSync(origen, { recursive: true });
-  writeFileSync(ruta(ed.fecha), JSON.stringify(ed));
+  guardarEdicion(origen, ed, audio);
   await publicar(origen, publico);
 }
 

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../version.dart';
 import 'models.dart';
 
 /// Resultado de un intento de suscripción.
@@ -34,10 +35,13 @@ class AparicionAnterior {
 /// publicadas. Las rechazadas no se pueden publicar.
 class NewsletterState extends ChangeNotifier {
   final http.Client _http;
-  NewsletterState({http.Client? client}) : _http = client ?? http.Client();
+  NewsletterState({http.Client? client, String? privateUrl})
+    : _http = client ?? http.Client(),
+      privateUrl = privateUrl ?? defaultPrivateUrl;
 
   static const _kLocal = 'newsletter.local';
   static const _kFeedCache = 'newsletter.feedCache';
+  static const _kPrivCache = 'newsletter.privCache';
   static const _kFeedUrl = 'newsletter.feedUrl';
   static const _kSubUrl = 'newsletter.subscribeUrl';
   static const _kEditor = 'newsletter.editor';
@@ -51,6 +55,20 @@ class NewsletterState extends ChangeNotifier {
   /// Endpoint de suscripción por defecto (servicio de correo con doble
   /// confirmación). Vacío hasta elegir el servicio.
   static const defaultSubscribeUrl = '';
+
+  /// Ediciones que Jhon revisa en su versión antes de publicarlas. Van en la
+  /// misma dirección secreta que sus lecturas del dólar; en la versión pública
+  /// queda vacía y no se pide nada.
+  static final defaultPrivateUrl = privadaDesde(
+    kPersonal ? const String.fromEnvironment('DOLAR_URL') : '',
+  );
+
+  static String privadaDesde(String dolarUrl) => dolarUrl.isEmpty
+      ? ''
+      : '${Uri.parse(dolarUrl).resolve('ediciones.json')}';
+
+  final String privateUrl;
+  List<Edicion> _privadas = [];
 
   List<Edicion> _local = [];
   List<Edicion> _feed = [];
@@ -70,6 +88,12 @@ class NewsletterState extends ChangeNotifier {
     editorMode = prefs.getBool(_kEditor) ?? false;
     subscribedEmail = prefs.getString(_kSubscribed);
     _local = _decodeList(prefs.getStringList(_kLocal) ?? const []);
+    final priv = privateUrl.isEmpty ? null : prefs.getString(_kPrivCache);
+    if (priv != null) {
+      try {
+        _privadas = await _parseFeed(jsonDecode(priv), fetchLinks: false);
+      } catch (_) {}
+    }
     final cache = prefs.getString(_kFeedCache);
     if (cache != null) {
       try {
@@ -92,9 +116,21 @@ class NewsletterState extends ChangeNotifier {
     }
   }
 
-  /// Ediciones visibles para todos, de la más nueva a la más vieja.
+  /// `true` si solo la ve Jhon: está en su dirección secreta y no publicada.
+  bool esPrivada(Edicion e) =>
+      _privadas.any((x) => x.id == e.id) &&
+      ![
+        ..._feed,
+        ..._local,
+      ].any((x) => x.id == e.id && x.aprobada && x.publicada);
+
+  /// Ediciones que muestra la app, de la más nueva a la más vieja. Si una ya
+  /// se publicó, manda la publicada.
   List<Edicion> get publicadas {
-    final byId = <String, Edicion>{};
+    final byId = <String, Edicion>{
+      for (final e in _privadas)
+        if (e.aprobada) e.id: e,
+    };
     for (final e in _feed) {
       if (e.aprobada && e.publicada) byId[e.id] = e;
     }
@@ -142,7 +178,33 @@ class NewsletterState extends ChangeNotifier {
     return null;
   }
 
+  Future<void> _refreshPrivadas() async {
+    if (privateUrl.isEmpty) return;
+    try {
+      final url = Uri.parse(privateUrl);
+      final res = await _http.get(url).timeout(const Duration(seconds: 20));
+      // 404: todavía no hay ninguna para revisar.
+      if (res.statusCode != 200) return;
+      _privadas = await _parseFeed(
+        jsonDecode(utf8.decode(res.bodyBytes)),
+        base: url,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kPrivCache,
+        jsonEncode([for (final e in _privadas) e.toJson()]),
+      );
+      notifyListeners();
+    } catch (_) {
+      // Quedan las guardadas; el error visible es el del feed público.
+    }
+  }
+
   Future<void> refresh() async {
+    await Future.wait([_refreshPrivadas(), _refreshFeed()]);
+  }
+
+  Future<void> _refreshFeed() async {
     final url = feedUrl.trim();
     if (url.isEmpty) return;
     loading = true;
@@ -201,6 +263,11 @@ class NewsletterState extends ChangeNotifier {
         }
         if (m == null) continue;
         m.putIfAbsent('publicada', () => true);
+        // El audio puede venir como nombre de archivo, junto al feed.
+        final audio = m['audio'];
+        if (base != null && audio is String && audio.isNotEmpty) {
+          m['audio'] = '${base.resolve(audio)}';
+        }
         out.add(Edicion.fromJson(m));
       } catch (_) {
         // Una edición dañada no tumba el resto del feed.
@@ -269,7 +336,10 @@ class NewsletterState extends ChangeNotifier {
   /// JSON del feed con las ediciones publicadas desde este dispositivo, listo
   /// para subir a la dirección pública.
   String exportarFeed() => const JsonEncoder.withIndent('  ').convert({
-    'ediciones': [for (final e in publicadas) e.toJson()],
+    'ediciones': [
+      for (final e in publicadas)
+        if (!esPrivada(e)) e.toJson(),
+    ],
   });
 
   Future<void> _saveLocal() async {

@@ -33,6 +33,11 @@ void main() {
       }),
     );
     await n.init();
-    expect(pedidas.single.toString(), NewsletterState.defaultFeedUrl);
+    // La versión personal pide además las ediciones por revisar.
+    expect(pedidas.map((u) => '$u').toSet(), {
+      NewsletterState.defaultFeedUrl,
+      if (NewsletterState.defaultPrivateUrl.isNotEmpty)
+        NewsletterState.defaultPrivateUrl,
+    });
   });
 }
