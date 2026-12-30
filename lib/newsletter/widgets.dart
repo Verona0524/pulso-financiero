@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/format.dart';
-import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'legal.dart';
 import 'models.dart';
@@ -117,67 +116,6 @@ String fmtPctN(double? v, {int dec = 1}) =>
     v == null ? '—' : '${fmtNum(v, dec: dec)} %';
 
 String fmtX(double? v) => v == null ? '—' : '${fmtNum(v, dec: 1)}x';
-
-/// Tarjeta de empresa en la portada: ticker, nombre, precio, cambio y
-/// etiqueta con color.
-class EmpresaCard extends StatelessWidget {
-  final Empresa e;
-  final VoidCallback? onTap;
-  const EmpresaCard(this.e, {super.key, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final p = context.pal;
-    final c = etiquetaColor(context, e.etiqueta);
-    return PCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-      child: Row(
-        children: [
-          SymbolBadge(e.ticker, color: c, size: 44),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(e.ticker, style: t.titleMedium),
-                    EtiquetaChip(e.etiqueta),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  e.nombre,
-                  style: t.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                fmtMoney(e.precio, e.moneda),
-                style: t.titleMedium?.copyWith(fontFeatures: tabular),
-              ),
-              const SizedBox(height: 4),
-              ChangePill(e.cambioPct, compact: true),
-            ],
-          ),
-          Icon(Icons.chevron_right_rounded, color: p.faint),
-        ],
-      ),
-    );
-  }
-}
 
 /// Lista con viñetas.
 class Bullets extends StatelessWidget {

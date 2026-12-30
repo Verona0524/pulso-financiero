@@ -132,10 +132,10 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           subtitle: Text(
                             tr(
-                              'BIS (inflación y tasas), Coinbase (Bitcoin y divisas), '
+                              'Bancos centrales (tasas), BIS e institutos de estadística (inflación), Coinbase (Bitcoin y divisas), '
                                   'Yahoo Finance (acciones) y datos.gov.co (TRM). Información '
                                   'solo informativa; no es asesoría financiera.',
-                              'BIS (inflation and rates), Coinbase (Bitcoin and FX), '
+                              'Central banks (rates), BIS and statistics offices (inflation), Coinbase (Bitcoin and FX), '
                                   'Yahoo Finance (stocks) and datos.gov.co (TRM). For '
                                   'information only; not financial advice.',
                             ),

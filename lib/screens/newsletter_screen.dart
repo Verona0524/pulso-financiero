@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../newsletter/escuchar.dart';
 import '../newsletter/legal.dart';
 import '../newsletter/models.dart';
 import '../newsletter/newsletter_state.dart';
@@ -447,189 +448,89 @@ class EdicionScreen extends StatelessWidget {
   }
 }
 
-/// Contenido de una edición, en el orden de la estructura acordada.
+/// Contenido de una edición: plano, sin tarjetas. Primero las tres empresas,
+/// después el dólar corto.
 class EdicionView extends StatelessWidget {
   final NewsletterState news;
   final Edicion edicion;
   const EdicionView({super.key, required this.news, required this.edicion});
+
+  /// El dólar va corto: solo los primeros indicadores de la edición.
+  static const maxIndicadores = 4;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final p = context.pal;
     final e = edicion;
-    Widget pad(Widget w, [double top = 12]) =>
-        Padding(padding: EdgeInsets.fromLTRB(16, top, 16, 0), child: w);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Título y subtítulo
-        pad(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr(
-                  'EDICIÓN DEL ${fechaEdicion(e.fecha).toUpperCase()}',
-                  'EDITION OF ${fechaEdicion(e.fecha).toUpperCase()}',
-                ),
-                style: t.labelSmall?.copyWith(color: p.accent),
-              ),
-              const SizedBox(height: 8),
-              Text(e.titulo, style: t.headlineMedium),
-              if (e.subtitulo.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  e.subtitulo,
-                  style: t.bodyMedium?.copyWith(color: p.muted),
-                ),
-              ],
-            ],
-          ),
-          22,
-        ),
-
-        // La semana en 3 líneas
-        if (e.semanaEn3Lineas.isNotEmpty) ...[
-          SectionHeader(tr('La semana en 3 líneas', 'The week in 3 lines')),
-          pad(
-            PCard(
-              child: Column(
-                children: [
-                  for (var i = 0; i < e.semanaEn3Lineas.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: i < e.semanaEn3Lineas.length - 1 ? 10 : 0,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 22,
-                            height: 22,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: p.accent.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '${i + 1}',
-                              style: t.labelMedium?.copyWith(
-                                color: p.accent,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: BoldText(
-                              e.semanaEn3Lineas[i],
-                              style: t.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+    final cuerpo = t.bodyLarge?.copyWith(height: 1.5);
+    Widget rotulo(String s) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        s.toUpperCase(),
+        style: t.labelSmall?.copyWith(color: p.muted, letterSpacing: 1.2),
+      ),
+    );
+    final linea = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 26),
+      child: Divider(height: 1, color: p.border),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr(
+              'EDICIÓN DEL ${fechaEdicion(e.fecha).toUpperCase()}',
+              'EDITION OF ${fechaEdicion(e.fecha).toUpperCase()}',
             ),
-            0,
+            style: t.labelSmall?.copyWith(color: p.accent, letterSpacing: 1.2),
           ),
-        ],
-
-        // El dólar en el mundo
-        if (e.dolar.resumen.isNotEmpty || e.dolar.indicadores.isNotEmpty) ...[
-          const SectionHeader('💵 El dólar en el mundo'),
-          pad(
-            PCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (e.dolar.resumen.isNotEmpty)
-                    BoldText(e.dolar.resumen, style: t.bodyMedium),
-                  if (e.dolar.indicadores.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    for (final i in e.dolar.indicadores)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                i.nota == null
-                                    ? i.nombre
-                                    : '${i.nombre} (${i.nota})',
-                                style: t.bodySmall,
-                              ),
-                            ),
-                            Text(
-                              i.valor == null
-                                  ? '—'
-                                  : fmtNum(
-                                      i.valor!,
-                                      dec: i.valor! >= 1000
-                                          ? 0
-                                          : (i.valor! < 10 ? 3 : 2),
-                                    ),
-                              style: t.titleSmall?.copyWith(
-                                fontFeatures: tabular,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(minWidth: 78),
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                widthFactor: 1,
-                                child: ChangePill(
-                                  i.cambioPct,
-                                  compact: true,
-                                  neutral: true,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  if (e.dolar.queSignifica.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(
-                              'Qué significa para ti',
-                              'What it means for you',
-                            ),
-                            style: t.titleSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          BoldText(e.dolar.queSignifica, style: t.bodyMedium),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
+          if (news.esPrivada(e)) ...[
+            const SizedBox(height: 6),
+            Text(
+              tr(
+                'Solo tú la ves: todavía no está publicada.',
+                'Only you can see it: not published yet.',
               ),
+              style: t.bodySmall?.copyWith(color: p.warn),
             ),
-            0,
-          ),
-        ],
+          ],
+          const SizedBox(height: 10),
+          Text(e.titulo, style: t.headlineMedium),
+          if (e.subtitulo.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(e.subtitulo, style: t.bodyLarge?.copyWith(color: p.muted)),
+          ],
+          if (e.audio case final audio?) ...[
+            const SizedBox(height: 18),
+            EscucharCard(url: audio),
+          ],
+          if (e.semanaEn3Lineas.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            rotulo(tr('En tres líneas', 'In three lines')),
+            for (final s in e.semanaEn3Lineas)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('—  ', style: t.bodyMedium?.copyWith(color: p.faint)),
+                    Expanded(child: BoldText(s, style: t.bodyMedium)),
+                  ],
+                ),
+              ),
+          ],
+          linea,
 
-        // Las 3 empresas
-        const SectionHeader('📈 Las 3 empresas de la semana'),
-        for (final c in e.empresas)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: EmpresaCard(
-              c,
+          // Las tres empresas
+          rotulo(tr('Las tres empresas', 'The three companies')),
+          for (final (i, c) in e.empresas.indexed) ...[
+            if (i > 0) linea,
+            _EmpresaPlana(
+              numero: i + 1,
+              empresa: c,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => NewsletterCompanyScreen(
@@ -640,36 +541,149 @@ class EdicionView extends StatelessWidget {
                 ),
               ),
             ),
-          ),
+          ],
 
-        // Lección
-        if (e.leccionTexto.isNotEmpty) ...[
-          const SectionHeader('🧠 La lección de la semana'),
-          pad(
-            PCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (e.leccionTitulo.isNotEmpty) ...[
-                    Text(e.leccionTitulo, style: t.titleMedium),
-                    const SizedBox(height: 6),
+          // El dólar, corto
+          if (e.dolar.resumen.isNotEmpty || e.dolar.indicadores.isNotEmpty) ...[
+            linea,
+            rotulo(tr('El dólar en corto', 'The dollar in brief')),
+            if (e.dolar.resumen.isNotEmpty)
+              BoldText(e.dolar.resumen, style: cuerpo),
+            if (e.dolar.queSignifica.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              BoldText(e.dolar.queSignifica, style: cuerpo),
+            ],
+            const SizedBox(height: 10),
+            for (final i in e.dolar.indicadores.take(maxIndicadores))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        i.nota == null ? i.nombre : '${i.nombre} (${i.nota})',
+                        style: t.bodySmall,
+                      ),
+                    ),
+                    Text(
+                      i.valor == null
+                          ? '—'
+                          : fmtNum(
+                              i.valor!,
+                              dec: i.valor! >= 1000
+                                  ? 0
+                                  : (i.valor! < 10 ? 3 : 2),
+                            ),
+                      style: t.titleSmall?.copyWith(fontFeatures: tabular),
+                    ),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 78),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        widthFactor: 1,
+                        child: ChangePill(
+                          i.cambioPct,
+                          compact: true,
+                          neutral: true,
+                        ),
+                      ),
+                    ),
                   ],
-                  BoldText(e.leccionTexto, style: t.bodyMedium),
-                ],
+                ),
               ),
-            ),
-            0,
+          ],
+
+          // Lección
+          if (e.leccionTexto.isNotEmpty) ...[
+            linea,
+            rotulo(tr('La lección de la semana', 'Lesson of the week')),
+            if (e.leccionTitulo.isNotEmpty) ...[
+              Text(e.leccionTitulo, style: t.titleLarge),
+              const SizedBox(height: 8),
+            ],
+            BoldText(e.leccionTexto, style: cuerpo),
+          ],
+
+          // Cierre
+          if (e.cierre.isNotEmpty) ...[
+            linea,
+            BoldText(e.cierre, style: t.bodyMedium),
+          ],
+          const SizedBox(height: 14),
+          Text(recordatorioLegal, style: t.bodySmall?.copyWith(color: p.faint)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Una empresa en la portada, sin tarjeta: datos, qué pasó y si está rota.
+class _EmpresaPlana extends StatelessWidget {
+  final int numero;
+  final Empresa empresa;
+  final VoidCallback onTap;
+  const _EmpresaPlana({
+    required this.numero,
+    required this.empresa,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = context.pal;
+    final e = empresa;
+    Widget parrafo(String titulo, String texto) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: BoldText(
+        '**$titulo** $texto',
+        style: t.bodyLarge?.copyWith(height: 1.5),
+      ),
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '0$numero · ${e.ticker}',
+            style: t.labelMedium?.copyWith(color: p.accent, letterSpacing: 1),
+          ),
+          const SizedBox(height: 4),
+          Text(e.nombre, style: t.headlineSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                fmtMoney(e.precio, e.moneda),
+                style: t.titleMedium?.copyWith(fontFeatures: tabular),
+              ),
+              ChangePill(e.cambioPct, compact: true),
+              EtiquetaChip(e.etiqueta),
+            ],
+          ),
+          if (e.queHace.isNotEmpty)
+            parrafo(tr('Qué hace.', 'What it does.'), e.queHace),
+          if (e.quePaso.isNotEmpty)
+            parrafo(tr('Qué pasó.', 'What happened.'), e.quePaso),
+          if (e.rotoORuido.isNotEmpty)
+            parrafo(tr('¿Roto o ruido?', 'Broken or noise?'), e.rotoORuido),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                tr('Ver análisis completo', 'See full analysis'),
+                style: t.labelLarge?.copyWith(color: p.accent),
+              ),
+              Icon(Icons.chevron_right_rounded, color: p.accent, size: 20),
+            ],
           ),
         ],
-
-        // Cierre
-        if (e.cierre.isNotEmpty)
-          pad(BoldText(e.cierre, style: t.bodyMedium), 20),
-        pad(
-          Text(recordatorioLegal, style: t.bodySmall?.copyWith(color: p.faint)),
-          12,
-        ),
-      ],
+      ),
     );
   }
 }

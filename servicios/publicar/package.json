@@ -1,0 +1,10 @@
+{
+  "name": "pulso-publicar",
+  "private": true,
+  "type": "module",
+  "description": "Publica en Cloudflare la newsletter (pública) y, aparte, las lecturas del dólar (con enlace secreto)",
+  "scripts": {
+    "test": "node --test --no-warnings test/*.test.js"
+  },
+  "engines": { "node": ">=22.19" }
+}

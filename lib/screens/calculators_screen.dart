@@ -957,7 +957,7 @@ class _FxCalculatorState extends State<FxCalculator> {
                 label: 'Resultado',
                 value: '—',
                 note: codes.length <= 1
-                    ? 'Cargando tasas en vivo… revisa tu conexión.'
+                    ? 'Cargando tasas en vivo…'
                     : 'Elige las dos monedas.',
               )
             else

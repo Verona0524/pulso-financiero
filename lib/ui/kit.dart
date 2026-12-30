@@ -134,6 +134,33 @@ class ChangePill extends StatelessWidget {
   }
 }
 
+/// Cambio del dólar en pesos, con signo y color: "−$47,53 pesos".
+class PesosChange extends StatelessWidget {
+  final double? value;
+  const PesosChange(this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value;
+    if (v == null) return const SizedBox.shrink();
+    final sign = v > 0
+        ? '+'
+        : v < 0
+        ? '−'
+        : '';
+    return Text(
+      '$sign\$${fmtNum(v.abs())} pesos',
+      style: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: context.pal.change(v),
+        fontFeatures: tabular,
+      ),
+    );
+  }
+}
+
 /// Insignia del país: código de 2 letras sobre un color propio.
 class CountryBadge extends StatelessWidget {
   final String code;
@@ -478,7 +505,16 @@ class ErrorNote extends StatelessWidget {
   final String title;
   final String? detail;
   final VoidCallback? onRetry;
-  const ErrorNote(this.title, {super.key, this.detail, this.onRetry});
+
+  /// La nube tachada solo sale cuando no hay internet.
+  final bool offline;
+  const ErrorNote(
+    this.title, {
+    super.key,
+    this.detail,
+    this.onRetry,
+    this.offline = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -494,7 +530,11 @@ class ErrorNote extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded, color: p.down, size: 20),
+          Icon(
+            offline ? Icons.cloud_off_rounded : Icons.info_outline_rounded,
+            color: p.down,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -505,7 +545,7 @@ class ErrorNote extends StatelessWidget {
                   Text(
                     detail!,
                     style: t.bodySmall,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
               ],

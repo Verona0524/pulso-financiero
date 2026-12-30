@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart' show ChangeNotifier, ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'analytics/analytics.dart';
 import 'i18n.dart';
 import 'ui/format.dart';
 
@@ -24,7 +25,79 @@ class AppState extends ChangeNotifier {
 
   Map<String, CountrySnapshot> data = {};
   bool loading = false;
-  List<String> errors = [];
+
+  /// Datos que no se pudieron actualizar la última vez.
+  List<SourceFailure> errors = [];
+
+  /// Ninguna fuente contestó: no hay internet.
+  bool offline = false;
+
+  /// Fecha de los datos más viejos que se están mostrando.
+  DateTime? get dataDate => data.isEmpty
+      ? null
+      : data.values
+            .map((s) => s.fetchedAt)
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+
+  /// Título del aviso cuando algo no se pudo actualizar. Solo habla de
+  /// internet si de verdad no contestó ninguna fuente.
+  String get errorTitle {
+    if (offline) return tr('Sin conexión a internet', 'No internet connection');
+    final n = {for (final f in errors) _sourceName(f)}.length;
+    return n == 1
+        ? tr('Una fuente no responde', 'One source isn\'t responding')
+        : tr('Algunas fuentes no responden', 'Some sources aren\'t responding');
+  }
+
+  /// Detalle del aviso: qué se está mostrando y de qué fecha, sin mensajes
+  /// técnicos (esos quedan en [errors]).
+  String get errorNote {
+    if (data.isEmpty) {
+      return tr(
+        'Todavía no hay datos guardados. Prueba más tarde.',
+        'There\'s no saved data yet. Try again later.',
+      );
+    }
+    final everything = countries.every(
+      (c) => errors.any((f) => f.country.code == c.code),
+    );
+    if (offline || everything) {
+      final d = dataDate!;
+      return tr(
+        'Ves los datos guardados del ${d.day} de ${monthLong(d)} de ${d.year}.',
+        'Showing data saved on ${monthLong(d)} ${d.day}, ${d.year}.',
+      );
+    }
+    // Se nombran hasta dos fuentes; si son más, solo se cuentan.
+    final names = {for (final f in errors) _sourceName(f)}.toList();
+    final list = names.length <= 2
+        ? names.join(tr(' y ', ' and '))
+        : tr(
+            '${names.length} datos sin actualizar',
+            '${names.length} figures not updated',
+          );
+    DateTime? oldest;
+    for (final f in errors) {
+      final s = data[f.country.code];
+      final d = f.isRate ? s?.latestPolicyRate?.date : s?.fetchedAt;
+      if (d != null && (oldest == null || d.isBefore(oldest))) oldest = d;
+    }
+    final since = oldest == null
+        ? ''
+        : tr(
+            ' Último dato: ${oldest.day} de ${monthLong(oldest)}.',
+            ' Latest data: ${monthLong(oldest)} ${oldest.day}.',
+          );
+    return tr(
+      '$list.$since Lo demás está al día.',
+      '$list.$since Everything else is up to date.',
+    );
+  }
+
+  static String _sourceName(SourceFailure f) => f.isRate
+      ? f.country.centralBank
+      : tr('Inflación de ${f.country.name}', '${f.country.name} inflation');
+
   String favorite = 'CO';
   Set<String> alertCountries = {for (final c in countries) c.code};
   bool alertRates = true;
@@ -70,11 +143,13 @@ class AppState extends ChangeNotifier {
     loading = true;
     notifyListeners();
     try {
-      final (next, errs) = await repo.refreshAll(data);
-      data = next;
-      errors = errs;
+      final r = await repo.refreshAll(data);
+      data = r.data;
+      errors = r.failures;
+      offline = r.offline;
     } catch (e) {
-      errors = ['$e'];
+      // Un fallo de la propia app: se registra y siguen los datos que había.
+      Analytics.sourceError('actualizar', e);
     } finally {
       loading = false;
     }
@@ -97,7 +172,8 @@ class AppState extends ChangeNotifier {
           if (mom != null && sameMonth(mom.date, yoy.date))
             '${tr('Mensual', 'Monthly')}: ${fmtPct(mom.value)}',
           if (prev != null)
-            '${tr('Mes anterior', 'Previous month')}: ${fmtPct(prev.value)}',
+            // Si el mes anterior no se publicó, dice de qué mes es el dato.
+            '${sameMonth(prev.date, DateTime(yoy.date.year, yoy.date.month - 1)) ? tr('Mes anterior', 'Previous month') : monthName(prev.date)}: ${fmtPct(prev.value)}',
         ];
         items.add(
           NewsItem(

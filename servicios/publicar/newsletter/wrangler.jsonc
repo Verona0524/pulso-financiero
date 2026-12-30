@@ -1,0 +1,9 @@
+{
+  // Pública: solo archivos, sin código. Las ediciones aprobadas y nada más.
+  "name": "pulso-newsletter",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // La carpeta real la pasa scripts/newsletter.js con --assets.
+  "assets": { "directory": "./publico", "html_handling": "none", "not_found_handling": "none" }
+}

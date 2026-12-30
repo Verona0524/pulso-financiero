@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analytics/analytics.dart';
 import 'data/market_api.dart';
+import 'home_tiles.dart';
+import 'i18n.dart';
 
 /// Acciones por defecto (suposición, editable en la app).
 const defaultStocks = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'TSLA', 'EC'];
@@ -21,7 +23,46 @@ const stockNames = {
   'EC': 'Ecopetrol (ADR)',
   'CIB': 'Bancolombia (ADR)',
   'AVAL': 'Grupo Aval (ADR)',
+  // Bolsa de Colombia (en pesos).
+  'ECOPETROL.CL': 'Ecopetrol',
+  'CIBEST.CL': 'Bancolombia (Grupo Cibest)',
+  'ISA.CL': 'ISA',
+  'GEB.CL': 'Grupo Energía Bogotá',
+  'GRUPOSURA.CL': 'Grupo Sura',
+  'GRUPOARGOS.CL': 'Grupo Argos',
+  'CEMARGOS.CL': 'Cementos Argos',
+  'PFAVAL.CL': 'Grupo Aval (preferencial)',
+  'PFDAVIGRP.CL': 'Davivienda (preferencial)',
+  'CELSIA.CL': 'Celsia',
+  'EXITO.CL': 'Grupo Éxito',
+  'TERPEL.CL': 'Terpel',
 };
+
+/// Acciones de [stockNames] cuyo nombre o símbolo contiene todas las palabras
+/// de [query]. El buscador de Yahoo no encuentra algunas por el nombre que
+/// usa la gente ("Bancolombia", "Grupo Sura").
+List<StockMatch> knownStocks(String query) {
+  String plain(String s) {
+    var r = s.toLowerCase();
+    const from = 'áéíóúüñ', to = 'aeiouun';
+    for (var i = 0; i < from.length; i++) {
+      r = r.replaceAll(from[i], to[i]);
+    }
+    return r;
+  }
+
+  final words = plain(query).split(' ').where((w) => w.isNotEmpty);
+  return [
+    for (final MapEntry(key: s, value: name) in stockNames.entries)
+      if (words.every((w) => plain('$s $name').contains(w)))
+        StockMatch(
+          s,
+          name,
+          tr('Acción', 'Stock'),
+          exchange: s.endsWith('.CL') ? 'BVC' : null,
+        ),
+  ];
+}
 
 /// Opciones para los 2 favoritos del Resumen de Mercados: dólar, Bitcoin,
 /// índices y materias primas (símbolos de Yahoo Finance). También se puede
@@ -41,7 +82,19 @@ const summaryOptions = <String, (String es, String en, String badge)>{
 
 /// Acciones en la lista en vivo (una consulta por acción cada 10 s). La
 /// fuente no pide clave, pero conviene no saturarla.
-const maxStocks = 20;
+const maxStocks = 10;
+
+/// Cambio entre dos precios: en dinero y en porcentaje, siempre calculados
+/// desde el mismo punto de partida.
+class PriceChange {
+  final double amount, pct;
+  const PriceChange._(this.amount, this.pct);
+
+  static PriceChange? between(double? from, double? to) =>
+      from == null || to == null || from == 0
+      ? null
+      : PriceChange._(to - from, (to / from - 1) * 100);
+}
 
 class MarketState extends ChangeNotifier {
   final MarketApi api;
@@ -66,6 +119,31 @@ class MarketState extends ChangeNotifier {
     tick();
   }
 
+  /// Las 2 tarjetas de Inicio que el usuario elige (ver [HomeTile]).
+  List<String> homeTiles = List.of(defaultHomeTiles);
+
+  /// Cambia una tarjeta de Inicio ([slot] 0 o 1). Si la otra ya muestra lo
+  /// mismo, se intercambian. [favorite] es el país favorito actual.
+  Future<void> setHomeTile(int slot, String key, String favorite) async {
+    final next = List.of(homeTiles);
+    if (HomeTile.resolve(next[1 - slot], favorite) == key) {
+      next[1 - slot] = next[slot];
+    }
+    next[slot] = key;
+    homeTiles = next;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList(
+      'homeTiles',
+      homeTiles,
+    );
+    tick();
+  }
+
+  Iterable<String> get _homeQuotes => homeTiles
+      .map((k) => HomeTile.parse(k)?.symbol)
+      .nonNulls
+      .where((s) => s != 'USD-COP' && s != 'BTC-USD');
+
   /// Favoritos que no son el dólar ni Bitcoin: se consultan como acciones.
   Iterable<String> get _summaryQuotes =>
       summary.where((s) => s != 'USD-COP' && s != 'BTC-USD');
@@ -82,6 +160,19 @@ class MarketState extends ChangeNotifier {
   DateTime? lastUpdate;
   Timer? _timer;
   bool _busy = false;
+
+  /// Pidieron actualizar durante otra consulta (ej. al elegir otra tarjeta):
+  /// se repite al terminar, sin esperar los 10 segundos.
+  bool _again = false;
+
+  /// Nombres que dio el buscador, mientras llega la cotización.
+  final Map<String, String> _names = {};
+
+  /// Nombre legible de una acción; null si aún no se conoce.
+  String? nameOf(String symbol) =>
+      stockNames[symbol] ?? quotes[symbol]?.name ?? _names[symbol];
+
+  bool get listFull => symbols.length >= maxStocks;
   DateTime? _trmFetched;
 
   Future<void> init() async {
@@ -89,6 +180,12 @@ class MarketState extends ChangeNotifier {
     symbols = prefs.getStringList('stocks') ?? symbols;
     final sm = prefs.getStringList('summary');
     if (sm != null && sm.length == 2) summary = sm;
+    final ht = prefs.getStringList('homeTiles');
+    if (ht != null &&
+        ht.length == 2 &&
+        ht.every((k) => HomeTile.parse(k) != null)) {
+      homeTiles = ht;
+    }
     notifyListeners();
   }
 
@@ -99,7 +196,9 @@ class MarketState extends ChangeNotifier {
   void start() {
     if (_timer != null) return;
     tick();
-    _timer = Timer.periodic(interval, (_) => tick());
+    _timer = Timer.periodic(interval, (_) {
+      if (!_busy) tick();
+    });
     notifyListeners();
   }
 
@@ -110,17 +209,19 @@ class MarketState extends ChangeNotifier {
   }
 
   Future<void> tick() async {
-    if (_busy) return;
+    if (_busy) {
+      _again = true;
+      return;
+    }
     _busy = true;
     final jobs = <String, Future<Quote> Function()>{
       'BTC-USD': api.bitcoinUsd,
-      'FX': () async {
-        final r = await api.forexRates();
-        fxRates = r;
-        if (fxStart.isEmpty) fxStart = Map.of(r);
-        return Quote('USD-COP', r['COP'] ?? 0, api.clock());
-      },
-      for (final s in {...symbols, ..._summaryQuotes, ?detailSymbol})
+      for (final s in {
+        ...symbols,
+        ..._summaryQuotes,
+        ..._homeQuotes,
+        ?detailSymbol,
+      })
         s: () => api.stock(s),
     };
     // La TRM oficial cambia una vez al día: basta con pedirla cada 10 min.
@@ -146,11 +247,11 @@ class MarketState extends ChangeNotifier {
     }
     await Future.wait([
       hourlyJob,
+      _updateDollarAndForex(),
       ...jobs.entries.map((e) async {
         try {
           final q = await e.value();
-          final key = e.key == 'FX' ? 'USD-COP' : e.key;
-          if (e.key == 'FX') errors.remove('FX');
+          final key = e.key;
           quotes[key] = q;
           sessionStart.putIfAbsent(key, () => q.price);
           if (q.intraday.length >= 2) {
@@ -163,9 +264,9 @@ class MarketState extends ChangeNotifier {
           }
           errors.remove(e.key);
         } catch (err) {
-          errors[e.key] = err.toString();
+          errors[e.key] = _sourceDown;
           Analytics.sourceError(switch (e.key) {
-            'FX' || 'BTC-USD' => 'coinbase',
+            'BTC-USD' => 'coinbase',
             'TRM' => 'datos_gov_co',
             _ => 'yahoo_acciones',
           }, err);
@@ -175,6 +276,93 @@ class MarketState extends ChangeNotifier {
     lastUpdate = api.clock();
     _busy = false;
     notifyListeners();
+    if (_again) {
+      _again = false;
+      await tick();
+    }
+  }
+
+  static String get _sourceDown => tr(
+    'La fuente no responde en este momento',
+    'The source isn\'t responding right now',
+  );
+
+  /// Un corte de Yahoo más corto que esto no cambia de fuente: el precio
+  /// saltaría de una a otra.
+  static const _dollarGrace = Duration(minutes: 10);
+  DateTime? _yahooDollarAt;
+
+  /// El dólar sale de Yahoo Finance: precio, cambio y gráfica de la misma
+  /// fuente. Si Yahoo falla se usa Coinbase y, si tampoco responde, la TRM.
+  /// Las demás monedas vienen de Coinbase.
+  Future<void> _updateDollarAndForex() async {
+    Future<T?> attempt<T>(Future<T> f, String source) async {
+      try {
+        return await f;
+      } catch (e) {
+        Analytics.sourceError(source, e);
+        return null;
+      }
+    }
+
+    final (yahoo, rates) = await (
+      attempt(api.usdCop(), 'yahoo_dolar'),
+      attempt(api.forexRates(), 'coinbase'),
+    ).wait;
+
+    final old = quotes['USD-COP'];
+    final now = api.clock();
+    final backup = rates?['COP'];
+    if (yahoo != null) {
+      _yahooDollarAt = now;
+      _setDollar(yahoo);
+    } else if (old?.source == MarketApi.yahoo &&
+        now.difference(_yahooDollarAt!) < _dollarGrace) {
+      // Se queda el último precio de Yahoo, con su hora.
+    } else if (backup != null) {
+      _setDollar(Quote('USD-COP', backup, now, source: MarketApi.coinbase));
+    } else if (old == null) {
+      if (quotes['TRM'] case final trm?) {
+        _setDollar(Quote('USD-COP', trm.price, trm.time, source: 'TRM'));
+      }
+    }
+    if (quotes['USD-COP'] == null) {
+      errors['USD-COP'] = _sourceDown;
+    } else {
+      errors.remove('USD-COP');
+    }
+
+    if (rates == null) {
+      errors['FX'] = _sourceDown;
+    } else {
+      errors.remove('FX');
+      fxRates = rates;
+      for (final e in rates.entries) {
+        fxStart.putIfAbsent(e.key, () => e.value);
+      }
+    }
+    // El peso de Forex y del conversor es el mismo que se ve en Dólar.
+    if (quotes['USD-COP'] case final q? when fxRates.isNotEmpty) {
+      fxRates = {...fxRates, 'COP': q.price};
+      fxStart['COP'] = sessionStart['USD-COP']!;
+    }
+  }
+
+  void _setDollar(Quote q) {
+    const key = 'USD-COP';
+    if (quotes[key]?.source != q.source) {
+      // Otra fuente: no se mezclan sus precios con los de la anterior.
+      history.remove(key);
+      sessionStart.remove(key);
+    }
+    quotes[key] = q;
+    sessionStart.putIfAbsent(key, () => q.price);
+    if (q.intraday.length >= 2) {
+      history[key] = [...q.intraday, q.price];
+    } else {
+      final h = history.putIfAbsent(key, () => [])..add(q.price);
+      if (h.length > 60) h.removeAt(0);
+    }
   }
 
   /// Variación de un par forex desde que se abrió la app.
@@ -198,36 +386,52 @@ class MarketState extends ChangeNotifier {
     if (h.isEmpty) return const [];
     return [
       ...h,
-      if (q != null && q.time.isAfter(h.last.time)) PricePoint(q.time, q.price),
+      // La gráfica del dólar es de Yahoo: no se le pega un precio de respaldo.
+      if (q != null &&
+          q.time.isAfter(h.last.time) &&
+          (key != 'USD-COP' || q.source == MarketApi.yahoo))
+        PricePoint(q.time, q.price),
     ];
   }
 
   /// Variación en las últimas 24 horas (o desde que se abrió la app si no
-  /// hay histórico por hora).
-  double? dayChangePct(String key) {
+  /// hay histórico por hora). El dólar se compara con el cierre anterior,
+  /// igual que en Yahoo Finance, y con un precio de respaldo no da cambio.
+  PriceChange? dayChange(String key) {
+    if (key == 'USD-COP') {
+      final q = quotes[key];
+      return PriceChange.between(q?.prevClose, q?.price);
+    }
     final pts = dayChart(key);
-    if (pts.length < 2 || pts.first.price == 0) return sessionChangePct(key);
-    return (pts.last.price / pts.first.price - 1) * 100;
+    if (pts.length < 2 || pts.first.price == 0) {
+      return PriceChange.between(sessionStart[key], quotes[key]?.price);
+    }
+    return PriceChange.between(pts.first.price, pts.last.price);
   }
 
-  /// Variación desde que se abrió la app (para BTC y USD/COP).
-  double? sessionChangePct(String key) {
-    final q = quotes[key];
-    final s = sessionStart[key];
-    if (q == null || s == null || s == 0) return null;
-    return (q.price / s - 1) * 100;
-  }
+  double? dayChangePct(String key) => dayChange(key)?.pct;
 
-  Future<String?> addSymbol(String raw) async {
+  Future<String?> addSymbol(String raw, {String? name}) async {
     final s = raw.trim().toUpperCase();
     if (s.isEmpty) return null;
-    if (symbols.contains(s)) return '$s ya está en la lista';
-    if (symbols.length >= maxStocks) {
-      return 'Máximo $maxStocks acciones en la lista';
+    if (symbols.contains(s)) {
+      return tr('$s ya está en tu lista', '$s is already in your list');
     }
+    if (listFull) {
+      return tr(
+        'Tu lista ya tiene $maxStocks acciones. Quita una para agregar otra.',
+        'Your list already has $maxStocks stocks. Remove one to add another.',
+      );
+    }
+    if (name != null && name.isNotEmpty) _names[s] = name;
     symbols.add(s);
     await _saveSymbols();
-    tick();
+    // Si ya hay una consulta en curso, la nueva se pide al terminar.
+    if (_busy) {
+      _again = true;
+    } else {
+      tick();
+    }
     return null;
   }
 

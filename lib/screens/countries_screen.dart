@@ -43,11 +43,9 @@ class CountriesScreen extends StatelessWidget {
               if (state.errors.isNotEmpty && !state.loading)
                 SliverToBoxAdapter(
                   child: ErrorNote(
-                    tr(
-                      'Algunos datos no se actualizaron',
-                      'Some data didn\'t update',
-                    ),
-                    detail: state.errors.first,
+                    state.errorTitle,
+                    detail: state.errorNote,
+                    offline: state.offline,
                     onRetry: state.refresh,
                   ),
                 ),

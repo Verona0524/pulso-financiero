@@ -1,70 +1,9 @@
-import 'package:http/http.dart' as http;
-
 import '../models.dart';
 
-/// Cliente del API SDMX público del Banco de Pagos Internacionales (BIS).
-/// No necesita clave. Documentación: https://stats.bis.org/api-doc/v1/
-///
-/// Series usadas:
-///  - WS_CBPOL: tasas de política monetaria de bancos centrales.
-///  - WS_LONG_CPI: índice de precios al consumidor (628 = índice,
-///    771 = variación anual %).
-class BisApi {
-  static const _base = 'https://stats.bis.org/api/v1/data';
-  final http.Client _client;
+/// Lectura de respuestas SDMX (el formato estadístico que usan el BIS, el BCE
+/// y otros bancos centrales).
 
-  BisApi([http.Client? client]) : _client = client ?? http.Client();
-
-  Future<List<Observation>> fetch(
-    String flow,
-    String key, {
-    int lastN = 36,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/$flow/$key/all?lastNObservations=$lastN&detail=dataonly&format=csv',
-    );
-    final res = await _client
-        .get(
-          uri,
-          headers: {
-            'Accept': 'application/vnd.sdmx.data+csv;version=1.0.0, text/csv',
-          },
-        )
-        .timeout(const Duration(seconds: 25));
-    if (res.statusCode == 404) return const []; // Serie sin datos
-    if (res.statusCode != 200) {
-      throw BisException('BIS respondió ${res.statusCode} para $flow/$key');
-    }
-    return parseSdmx(res.body);
-  }
-
-  Future<List<Observation>> policyRateMonthly(String cc) =>
-      fetch('WS_CBPOL', 'M.$cc', lastN: 132);
-
-  /// Serie diaria (unos 6 años) para saber en qué fecha cambió la tasa.
-  Future<List<Observation>> policyRateDaily(String cc) =>
-      fetch('WS_CBPOL', 'D.$cc', lastN: 2200);
-
-  Future<Observation?> policyRateLatest(String cc) async {
-    final l = await fetch('WS_CBPOL', 'D.$cc', lastN: 1);
-    return l.isEmpty ? null : l.last;
-  }
-
-  Future<List<Observation>> inflationYoY(String cc) =>
-      fetch('WS_LONG_CPI', 'M.$cc.771', lastN: 132);
-
-  Future<List<Observation>> cpiIndex(String cc) =>
-      fetch('WS_LONG_CPI', 'M.$cc.628', lastN: 133);
-}
-
-class BisException implements Exception {
-  final String message;
-  BisException(this.message);
-  @override
-  String toString() => message;
-}
-
-/// Lee la respuesta del BIS: XML SDMX (formato por defecto del API) o CSV.
+/// Lee una respuesta SDMX en XML o en CSV.
 List<Observation> parseSdmx(String body) {
   final t = body.trimLeft();
   return t.startsWith('<') ? parseSdmxXml(t) : parseSdmxCsv(t);
@@ -92,15 +31,15 @@ List<Observation> parseSdmxCsv(String body) {
       .where((l) => l.trim().isNotEmpty)
       .toList();
   if (lines.isEmpty) return const [];
-  final header = _splitCsvLine(lines.first);
+  final header = splitCsvLine(lines.first);
   final ti = header.indexOf('TIME_PERIOD');
   final vi = header.indexOf('OBS_VALUE');
   if (ti < 0 || vi < 0) {
-    throw BisException('Formato CSV inesperado: ${lines.first}');
+    throw FormatException('Formato CSV inesperado: ${lines.first}');
   }
   final out = <Observation>[];
   for (final line in lines.skip(1)) {
-    final cols = _splitCsvLine(line);
+    final cols = splitCsvLine(line);
     if (cols.length <= ti || cols.length <= vi) continue;
     final v = double.tryParse(cols[vi]);
     final d = parsePeriod(cols[ti]);
@@ -123,7 +62,7 @@ DateTime? parsePeriod(String p) {
   }
 }
 
-List<String> _splitCsvLine(String line) {
+List<String> splitCsvLine(String line) {
   final out = <String>[];
   final buf = StringBuffer();
   var quoted = false;
