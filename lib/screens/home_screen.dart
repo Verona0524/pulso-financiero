@@ -137,13 +137,9 @@ class HomeScreen extends StatelessWidget {
                 ),
                 if (state.errors.isNotEmpty && !state.loading)
                   ErrorNote(
-                    state.data.isEmpty
-                        ? tr(
-                            'No se pudieron descargar los datos',
-                            'Couldn\'t download the data',
-                          )
-                        : tr('Mostrando datos guardados', 'Showing saved data'),
+                    state.errorTitle,
                     detail: state.errorNote,
+                    offline: state.offline,
                     onRetry: state.refresh,
                   ),
 
@@ -349,9 +345,9 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
                     tr(
-                      'Datos oficiales vía BIS, Coinbase, Yahoo Finance y datos.gov.co. '
+                      'Datos de los bancos centrales, BIS, Coinbase, Yahoo Finance y datos.gov.co. '
                           'Solo informativo, no es asesoría financiera.',
-                      'Official data from BIS, Coinbase, Yahoo Finance and datos.gov.co. '
+                      'Data from central banks, BIS, Coinbase, Yahoo Finance and datos.gov.co. '
                           'For information only; not financial advice.',
                     ),
                     style: t.bodySmall?.copyWith(color: p.faint),

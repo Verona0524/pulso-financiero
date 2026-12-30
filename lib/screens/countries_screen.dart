@@ -43,8 +43,9 @@ class CountriesScreen extends StatelessWidget {
               if (state.errors.isNotEmpty && !state.loading)
                 SliverToBoxAdapter(
                   child: ErrorNote(
-                    tr('Mostrando datos guardados', 'Showing saved data'),
+                    state.errorTitle,
                     detail: state.errorNote,
+                    offline: state.offline,
                     onRetry: state.refresh,
                   ),
                 ),

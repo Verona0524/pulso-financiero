@@ -6,10 +6,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulso_financiero/analytics/analytics.dart';
 import 'package:pulso_financiero/app_state.dart';
-import 'package:pulso_financiero/data/bis_api.dart';
 import 'package:pulso_financiero/data/market_api.dart';
-import 'package:pulso_financiero/data/official_api.dart';
-import 'package:pulso_financiero/data/repository.dart';
 import 'package:pulso_financiero/dollar/dollar_state.dart';
 import 'package:pulso_financiero/dollar/models.dart';
 import 'package:pulso_financiero/main.dart';
@@ -18,6 +15,8 @@ import 'package:pulso_financiero/newsletter/newsletter_state.dart';
 import 'package:pulso_financiero/ui/format.dart';
 import 'package:pulso_financiero/version.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../fakes.dart';
 
 import '../screens/screenshots_test.dart' as shots;
 import 'ejemplo.dart';
@@ -36,9 +35,7 @@ Future<void> abrirApp(
   addTearDown(t.view.reset);
   await t.pumpWidget(
     PulsoApp(
-      state: AppState(
-        DataRepository(BisApi(offline()), OfficialApi(offline())),
-      ),
+      state: AppState(repoWith(offline())),
       market: m,
       news: NewsletterState(client: offline()),
       dollar: dollar,

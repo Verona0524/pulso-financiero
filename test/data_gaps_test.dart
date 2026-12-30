@@ -1,10 +1,7 @@
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulso_financiero/app_state.dart';
-import 'package:pulso_financiero/data/bis_api.dart';
 import 'package:pulso_financiero/data/countries.dart';
 import 'package:pulso_financiero/data/data_gaps.dart';
 import 'package:pulso_financiero/data/official_api.dart';
@@ -15,10 +12,9 @@ import 'package:pulso_financiero/screens/country_detail_screen.dart';
 import 'package:pulso_financiero/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-DataRepository sinRed() => DataRepository(
-  BisApi(MockClient((_) async => http.Response('', 503)), const []),
-  OfficialApi(MockClient((_) async => http.Response('', 503))),
-);
+import 'fakes.dart';
+
+DataRepository sinRed() => repoWith(down());
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

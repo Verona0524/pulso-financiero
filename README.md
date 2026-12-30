@@ -36,9 +36,11 @@ Las dos usan el mismo identificador de app: en un mismo teléfono, instalar una 
 - Capturas en `test/screens/shots/`. Para regenerarlas: `flutter test test/screens --update-goldens`.
 
 ## Datos
-- API pública del Banco de Pagos Internacionales (BIS), sin clave:
-  - `WS_CBPOL`: tasas de política monetaria.
-  - `WS_LONG_CPI`: IPC (variación anual y el índice para calcular la mensual).
+- Tasas de política monetaria, de cada banco central y sin clave (`lib/data/rates_api.dart`): Fed de Nueva York, BCE, Banxico, BCB (Brasil), BCRP (Perú), Banco Central de Chile (se lee de su página de indicadores) y Banco de la República (servicio SDMX).
+- Inflación:
+  - Archivo de precios del Banco de Pagos Internacionales (BIS) en data.bis.org, menos de 1 MB; solo se descarga cuando hay publicación nueva (`lib/data/bis_prices.dart`).
+  - Encima, la entidad de cada país donde hay servicio sin clave (`lib/data/official_api.dart`): BLS, BCE, Banxico, BCB y BCRP. Colombia y Chile dependen del archivo del BIS y de `lib/data/latest_releases.dart`.
+- Si una fuente falla, las demás se actualizan igual y la app dice cuál falló. "Sin conexión a internet" solo sale cuando no contesta ninguna.
 - Precios en vivo:
   - Coinbase (sin clave): Bitcoin y tasas de cambio de referencia para forex y USD/COP.
   - Yahoo Finance (sin clave): USD/COP (precio, cambio frente al cierre anterior y gráficas; Coinbase y la TRM quedan de respaldo), acciones de cualquier bolsa, buscador, estados financieros, dividendos y noticias. No es una API oficial: puede limitar consultas o cambiar sin aviso.
