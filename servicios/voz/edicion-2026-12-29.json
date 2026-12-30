@@ -1,0 +1,1071 @@
+{
+  "version": 1,
+  "fecha": "2026-12-29",
+  "estado": "APROBADA",
+  "titulo": "Brink's, Palo Alto y PBF: tres precios que van por delante de su caja",
+  "subtitulo": "Las tres cotizan por encima incluso de su escenario optimista, por razones muy distintas.",
+  "semana_en_3_lineas": [
+    "Brink's subió 5 % hoy y quedó a 2 % de su máximo de 52 semanas.",
+    "Palo Alto Networks está en máximos históricos y su precio descuenta una caja que crece 28,9 % al año.",
+    "PBF Energy subió 5,8 % hoy aunque su caja libre fue de −783 millones en 2025."
+  ],
+  "dolar": {
+    "resumen": "El índice del dólar (DXY) está en 106,77, casi en su máximo de 52 semanas de 106,83, porque el mercado espera que la Fed suba tasas. En Colombia, el dólar está en 3.408,49 pesos.",
+    "que_significa": "Con el bono a 10 años de EE. UU. rindiendo 5,06 %, el dólar sigue atrayendo dinero.",
+    "indicadores": [
+      {
+        "nombre": "Índice del dólar (DXY)",
+        "valor": 106.77,
+        "cambio_pct": -0.04
+      },
+      {
+        "nombre": "Dólar en Colombia (USD/COP)",
+        "valor": 3408.49,
+        "cambio_pct": 0
+      },
+      {
+        "nombre": "Dólar en México (USD/MXN)",
+        "valor": 19.94,
+        "cambio_pct": 0.18
+      },
+      {
+        "nombre": "Dólar en Brasil (USD/BRL)",
+        "valor": 5.67,
+        "cambio_pct": 0
+      },
+      {
+        "nombre": "Dólar en Chile (USD/CLP)",
+        "valor": 1025.55,
+        "cambio_pct": 0
+      },
+      {
+        "nombre": "Euro (EUR/USD)",
+        "valor": 1.06,
+        "cambio_pct": 0.01
+      },
+      {
+        "nombre": "Dólar / yen (USD/JPY)",
+        "valor": 162.73,
+        "cambio_pct": 0.03
+      },
+      {
+        "nombre": "Petróleo Brent",
+        "valor": 86.33,
+        "cambio_pct": -0.97
+      },
+      {
+        "nombre": "Bono 10 años EE. UU. (%)",
+        "valor": 5.06,
+        "cambio_pct": 0.56
+      },
+      {
+        "nombre": "VIX (miedo)",
+        "valor": 15.55,
+        "cambio_pct": 0.78
+      },
+      {
+        "nombre": "S&P 500",
+        "valor": 7393.4,
+        "cambio_pct": -0.34
+      }
+    ]
+  },
+  "empresas": [
+    {
+      "ticker": "BCO",
+      "nombre": "The Brink's Company",
+      "mercado": "EE. UU.",
+      "moneda": "USD",
+      "logo": "https://financialmodelingprep.com/image-stock/BCO.png",
+      "etiqueta": "SOBREVALORADA",
+      "precio": 133.67,
+      "cambio_pct": 5,
+      "caida_desde_maximo_pct": -2,
+      "per_futuro": 13.84,
+      "ev_ebitda": 10.1,
+      "margen_bruto_pct": 26.1,
+      "margen_operativo_pct": 9.5,
+      "margen_neto_pct": 2.9,
+      "rango_52s": {
+        "min": 91.05,
+        "max": 136.37
+      },
+      "que_hace": "Brink's transporta y guarda efectivo en carros blindados, surte cajeros y maneja la plata de bancos y comercios. Es la tesorería de afuera que contratan los bancos.",
+      "que_paso": "Subió 5 % hoy. Goldman Sachs le subió su precio objetivo a 149 dólares (GuruFocus), y el Reino Unido aprobó su compra de NCR Atleos por 6.600 millones de dólares (Reuters).",
+      "roto_o_ruido": "No está roto: los ingresos pasaron de 4.536 a 5.261 millones de dólares entre 2022 y 2025, pero con más deuda.",
+      "lo_bueno": [
+        "La caja libre subió de 297 a 436 millones de dólares.",
+        "Recompra acciones: pasaron de 46 a 41 millones."
+      ],
+      "lo_que_preocupa": [
+        "Deuda neta de 2.908 millones de dólares.",
+        "La deuda total subió de 3.727 a 4.617 millones."
+      ],
+      "valoracion": {
+        "tasa_descuento_pct": 12,
+        "escenarios": [
+          {
+            "nombre": "pesimista",
+            "valor": 45.34,
+            "supuestos": "Caja libre creciendo 5 % al año; rentabilidad anual esperada 8 %"
+          },
+          {
+            "nombre": "base",
+            "valor": 71.99,
+            "supuestos": "Caja libre creciendo 8 % al año; rentabilidad anual esperada 9.4 %"
+          },
+          {
+            "nombre": "optimista",
+            "valor": 105.1,
+            "supuestos": "Caja libre creciendo 11 % al año; rentabilidad anual esperada 10.8 %"
+          }
+        ]
+      },
+      "calculo_al_reves": "El mercado descuenta una caja que crece **13,2 % al año**, casi igual al 13,7 % de su historia. Ojo: los números son de antes de comprar NCR Atleos.",
+      "crecimiento_implicito_pct": 13.2,
+      "riesgos": [
+        "Que la gente use cada vez menos efectivo.",
+        "Integrar NCR Atleos puede salir más caro de lo previsto.",
+        "Tasas de interés altas encarecen su deuda."
+      ],
+      "cifras_a_vigilar": [
+        "Caja libre: por encima de 436 millones de dólares.",
+        "Deuda total: que no pase de 4.617 millones.",
+        "Margen operativo: por encima de 9,5 %."
+      ],
+      "historia": [
+        {
+          "anio": 2022,
+          "ingresos": 4536,
+          "utilidad": 396,
+          "utilidad_operativa": 396,
+          "utilidad_neta": 171,
+          "caja_libre": 297,
+          "capex": 4,
+          "deuda": 3727,
+          "recompras": -52
+        },
+        {
+          "anio": 2023,
+          "ingresos": 4875,
+          "utilidad": 482,
+          "utilidad_operativa": 482,
+          "utilidad_neta": 88,
+          "caja_libre": 500,
+          "capex": 4.2,
+          "deuda": 3877,
+          "recompras": -170
+        },
+        {
+          "anio": 2024,
+          "ingresos": 5012,
+          "utilidad": 442,
+          "utilidad_operativa": 442,
+          "utilidad_neta": 163,
+          "caja_libre": 204,
+          "capex": 4.4,
+          "deuda": 4253,
+          "recompras": -204
+        },
+        {
+          "anio": 2025,
+          "ingresos": 5261,
+          "utilidad": 589,
+          "utilidad_operativa": 589,
+          "utilidad_neta": 200,
+          "caja_libre": 436,
+          "capex": 3.9,
+          "deuda": 4617,
+          "recompras": -209
+        }
+      ],
+      "precios_52s": [
+        {
+          "fecha": "2025-12-22",
+          "cierre": 119.63
+        },
+        {
+          "fecha": "2025-12-29",
+          "cierre": 116.46
+        },
+        {
+          "fecha": "2026-01-05",
+          "cierre": 126.93
+        },
+        {
+          "fecha": "2026-01-12",
+          "cierre": 125.72
+        },
+        {
+          "fecha": "2026-01-19",
+          "cierre": 125.45
+        },
+        {
+          "fecha": "2026-01-26",
+          "cierre": 127.04
+        },
+        {
+          "fecha": "2026-02-02",
+          "cierre": 130.91
+        },
+        {
+          "fecha": "2026-02-09",
+          "cierre": 130.69
+        },
+        {
+          "fecha": "2026-02-16",
+          "cierre": 130.5
+        },
+        {
+          "fecha": "2026-02-23",
+          "cierre": 116.77
+        },
+        {
+          "fecha": "2026-03-02",
+          "cierre": 117.66
+        },
+        {
+          "fecha": "2026-03-09",
+          "cierre": 107.07
+        },
+        {
+          "fecha": "2026-03-16",
+          "cierre": 97.68
+        },
+        {
+          "fecha": "2026-03-23",
+          "cierre": 100.77
+        },
+        {
+          "fecha": "2026-03-30",
+          "cierre": 103.32
+        },
+        {
+          "fecha": "2026-04-06",
+          "cierre": 105.52
+        },
+        {
+          "fecha": "2026-04-13",
+          "cierre": 114.38
+        },
+        {
+          "fecha": "2026-04-20",
+          "cierre": 110.06
+        },
+        {
+          "fecha": "2026-04-27",
+          "cierre": 107.52
+        },
+        {
+          "fecha": "2026-05-04",
+          "cierre": 107.22
+        },
+        {
+          "fecha": "2026-05-11",
+          "cierre": 103.77
+        },
+        {
+          "fecha": "2026-05-18",
+          "cierre": 104.75
+        },
+        {
+          "fecha": "2026-05-25",
+          "cierre": 104.02
+        },
+        {
+          "fecha": "2026-06-01",
+          "cierre": 100.99
+        },
+        {
+          "fecha": "2026-06-08",
+          "cierre": 101.94
+        },
+        {
+          "fecha": "2026-06-15",
+          "cierre": 97.67
+        },
+        {
+          "fecha": "2026-06-22",
+          "cierre": 94.09
+        },
+        {
+          "fecha": "2026-06-29",
+          "cierre": 101.5
+        },
+        {
+          "fecha": "2026-07-06",
+          "cierre": 104.24
+        },
+        {
+          "fecha": "2026-07-13",
+          "cierre": 120.12
+        },
+        {
+          "fecha": "2026-07-20",
+          "cierre": 122
+        },
+        {
+          "fecha": "2026-07-27",
+          "cierre": 118.45
+        },
+        {
+          "fecha": "2026-08-03",
+          "cierre": 112.19
+        },
+        {
+          "fecha": "2026-08-10",
+          "cierre": 114.27
+        },
+        {
+          "fecha": "2026-08-17",
+          "cierre": 111.43
+        },
+        {
+          "fecha": "2026-08-24",
+          "cierre": 110.97
+        },
+        {
+          "fecha": "2026-08-31",
+          "cierre": 108.87
+        },
+        {
+          "fecha": "2026-09-07",
+          "cierre": 111.98
+        },
+        {
+          "fecha": "2026-09-14",
+          "cierre": 106.12
+        },
+        {
+          "fecha": "2026-09-21",
+          "cierre": 106.82
+        },
+        {
+          "fecha": "2026-09-28",
+          "cierre": 101.8
+        },
+        {
+          "fecha": "2026-10-05",
+          "cierre": 103.4
+        },
+        {
+          "fecha": "2026-10-12",
+          "cierre": 104.75
+        },
+        {
+          "fecha": "2026-10-19",
+          "cierre": 111.27
+        },
+        {
+          "fecha": "2026-10-26",
+          "cierre": 102.71
+        },
+        {
+          "fecha": "2026-11-02",
+          "cierre": 110.25
+        },
+        {
+          "fecha": "2026-11-09",
+          "cierre": 116.85
+        },
+        {
+          "fecha": "2026-11-16",
+          "cierre": 112.9
+        },
+        {
+          "fecha": "2026-11-23",
+          "cierre": 125.23
+        },
+        {
+          "fecha": "2026-11-30",
+          "cierre": 127.46
+        },
+        {
+          "fecha": "2026-12-07",
+          "cierre": 124.19
+        },
+        {
+          "fecha": "2026-12-14",
+          "cierre": 128.66
+        },
+        {
+          "fecha": "2026-12-21",
+          "cierre": 130.87
+        },
+        {
+          "fecha": "2026-12-28",
+          "cierre": 127.3
+        },
+        {
+          "fecha": "2026-12-29",
+          "cierre": 133.67
+        }
+      ]
+    },
+    {
+      "ticker": "PANW",
+      "nombre": "Palo Alto Networks, Inc.",
+      "mercado": "EE. UU.",
+      "moneda": "USD",
+      "logo": "https://financialmodelingprep.com/image-stock/PANW.png",
+      "etiqueta": "SOBREVALORADA",
+      "precio": 507.71,
+      "cambio_pct": 1.5,
+      "caida_desde_maximo_pct": -1.2,
+      "per_futuro": 103.02,
+      "ev_ebitda": 256.3,
+      "margen_bruto_pct": 69,
+      "margen_operativo_pct": 4.9,
+      "margen_neto_pct": 3.7,
+      "rango_52s": {
+        "min": 139.57,
+        "max": 513.68
+      },
+      "que_hace": "Palo Alto Networks vende ciberseguridad para empresas: protege sus redes, sus nubes y su inteligencia artificial. Es el sistema de alarmas de un edificio, pero para los datos.",
+      "que_paso": "Subió 1,5 % hoy y está en máximos históricos (Benzinga). Va a comprar Terra Security, y Barron's advierte que tantas compras traen riesgos nuevos.",
+      "roto_o_ruido": "No está roto: los ingresos subieron de 6.893 a 11.480 millones de dólares entre 2023 y 2026. Pero la utilidad neta bajó de 1.134 a 307 millones en 2026.",
+      "lo_bueno": [
+        "La caja libre subió de 2.631 a 4.113 millones de dólares.",
+        "Margen bruto de 69 %."
+      ],
+      "lo_que_preocupa": [
+        "Las acciones subieron de 617 a 815 millones: más dilución.",
+        "Cotiza a 103,02 veces las utilidades esperadas."
+      ],
+      "valoracion": {
+        "tasa_descuento_pct": 10,
+        "escenarios": [
+          {
+            "nombre": "pesimista",
+            "valor": 146.78,
+            "supuestos": "Caja libre creciendo 11.7 % al año; rentabilidad anual esperada 4.9 %"
+          },
+          {
+            "nombre": "base",
+            "valor": 182.92,
+            "supuestos": "Caja libre creciendo 14.7 % al año; rentabilidad anual esperada 5.6 %"
+          },
+          {
+            "nombre": "optimista",
+            "valor": 227.79,
+            "supuestos": "Caja libre creciendo 17.7 % al año; rentabilidad anual esperada 6.3 %"
+          }
+        ]
+      },
+      "calculo_al_reves": "El mercado descuenta una caja que crece **28,9 % al año**, frente al 16,1 % de su historia.",
+      "crecimiento_implicito_pct": 28.9,
+      "riesgos": [
+        "Que las empresas que compra no den lo esperado.",
+        "Con un precio tan alto, cualquier decepción pesa mucho."
+      ],
+      "cifras_a_vigilar": [
+        "Margen operativo: por encima de 4,9 %.",
+        "Acciones en circulación: que no pasen de 815 millones.",
+        "Caja libre: por encima de 4.113 millones de dólares."
+      ],
+      "historia": [
+        {
+          "anio": 2023,
+          "ingresos": 6893,
+          "utilidad": 387,
+          "utilidad_operativa": 387,
+          "utilidad_neta": 440,
+          "caja_libre": 2631,
+          "capex": 2.1,
+          "deuda": 2271,
+          "recompras": -273
+        },
+        {
+          "anio": 2024,
+          "ingresos": 8027,
+          "utilidad": 684,
+          "utilidad_operativa": 684,
+          "utilidad_neta": 2578,
+          "caja_libre": 3101,
+          "capex": 2,
+          "deuda": 1344,
+          "recompras": -567
+        },
+        {
+          "anio": 2025,
+          "ingresos": 9221,
+          "utilidad": 1243,
+          "utilidad_operativa": 1243,
+          "utilidad_neta": 1134,
+          "caja_libre": 3469,
+          "capex": 2.7,
+          "deuda": 338,
+          "recompras": null
+        },
+        {
+          "anio": 2026,
+          "ingresos": 11480,
+          "utilidad": 695,
+          "utilidad_operativa": 695,
+          "utilidad_neta": 307,
+          "caja_libre": 4113,
+          "capex": 3.8,
+          "deuda": 2500,
+          "recompras": -1000
+        }
+      ],
+      "precios_52s": [
+        {
+          "fecha": "2025-12-22",
+          "cierre": 188.45
+        },
+        {
+          "fecha": "2025-12-29",
+          "cierre": 179.37
+        },
+        {
+          "fecha": "2026-01-05",
+          "cierre": 189.02
+        },
+        {
+          "fecha": "2026-01-12",
+          "cierre": 187.66
+        },
+        {
+          "fecha": "2026-01-19",
+          "cierre": 180.18
+        },
+        {
+          "fecha": "2026-01-26",
+          "cierre": 176.97
+        },
+        {
+          "fecha": "2026-02-02",
+          "cierre": 159.32
+        },
+        {
+          "fecha": "2026-02-09",
+          "cierre": 166.95
+        },
+        {
+          "fecha": "2026-02-16",
+          "cierre": 148.7
+        },
+        {
+          "fecha": "2026-02-23",
+          "cierre": 148.92
+        },
+        {
+          "fecha": "2026-03-02",
+          "cierre": 165.05
+        },
+        {
+          "fecha": "2026-03-09",
+          "cierre": 167.02
+        },
+        {
+          "fecha": "2026-03-16",
+          "cierre": 162.95
+        },
+        {
+          "fecha": "2026-03-23",
+          "cierre": 147.02
+        },
+        {
+          "fecha": "2026-03-30",
+          "cierre": 163.21
+        },
+        {
+          "fecha": "2026-04-06",
+          "cierre": 155.73
+        },
+        {
+          "fecha": "2026-04-13",
+          "cierre": 167.85
+        },
+        {
+          "fecha": "2026-04-20",
+          "cierre": 178.54
+        },
+        {
+          "fecha": "2026-04-27",
+          "cierre": 181.08
+        },
+        {
+          "fecha": "2026-05-04",
+          "cierre": 207.88
+        },
+        {
+          "fecha": "2026-05-11",
+          "cierre": 242.83
+        },
+        {
+          "fecha": "2026-05-18",
+          "cierre": 260.58
+        },
+        {
+          "fecha": "2026-05-25",
+          "cierre": 281.69
+        },
+        {
+          "fecha": "2026-06-01",
+          "cierre": 272.05
+        },
+        {
+          "fecha": "2026-06-08",
+          "cierre": 279.62
+        },
+        {
+          "fecha": "2026-06-15",
+          "cierre": 287.78
+        },
+        {
+          "fecha": "2026-06-22",
+          "cierre": 304.2
+        },
+        {
+          "fecha": "2026-06-29",
+          "cierre": 348.06
+        },
+        {
+          "fecha": "2026-07-06",
+          "cierre": 325.91
+        },
+        {
+          "fecha": "2026-07-13",
+          "cierre": 358.68
+        },
+        {
+          "fecha": "2026-07-20",
+          "cierre": 323.79
+        },
+        {
+          "fecha": "2026-07-27",
+          "cierre": 331.83
+        },
+        {
+          "fecha": "2026-08-03",
+          "cierre": 363.86
+        },
+        {
+          "fecha": "2026-08-10",
+          "cierre": 384.27
+        },
+        {
+          "fecha": "2026-08-17",
+          "cierre": 357.87
+        },
+        {
+          "fecha": "2026-08-24",
+          "cierre": 371.59
+        },
+        {
+          "fecha": "2026-08-31",
+          "cierre": 333.26
+        },
+        {
+          "fecha": "2026-09-07",
+          "cierre": 330.65
+        },
+        {
+          "fecha": "2026-09-14",
+          "cierre": 363.58
+        },
+        {
+          "fecha": "2026-09-21",
+          "cierre": 374.74
+        },
+        {
+          "fecha": "2026-09-28",
+          "cierre": 403.24
+        },
+        {
+          "fecha": "2026-10-05",
+          "cierre": 418.78
+        },
+        {
+          "fecha": "2026-10-12",
+          "cierre": 342
+        },
+        {
+          "fecha": "2026-10-19",
+          "cierre": 380.55
+        },
+        {
+          "fecha": "2026-10-26",
+          "cierre": 365.87
+        },
+        {
+          "fecha": "2026-11-02",
+          "cierre": 313.84
+        },
+        {
+          "fecha": "2026-11-09",
+          "cierre": 322.24
+        },
+        {
+          "fecha": "2026-11-16",
+          "cierre": 343.32
+        },
+        {
+          "fecha": "2026-11-23",
+          "cierre": 366.76
+        },
+        {
+          "fecha": "2026-11-30",
+          "cierre": 466.61
+        },
+        {
+          "fecha": "2026-12-07",
+          "cierre": 439.82
+        },
+        {
+          "fecha": "2026-12-14",
+          "cierre": 487.45
+        },
+        {
+          "fecha": "2026-12-21",
+          "cierre": 500.95
+        },
+        {
+          "fecha": "2026-12-28",
+          "cierre": 500.11
+        },
+        {
+          "fecha": "2026-12-29",
+          "cierre": 507.71
+        }
+      ]
+    },
+    {
+      "ticker": "PBF",
+      "nombre": "PBF Energy Inc.",
+      "mercado": "EE. UU.",
+      "moneda": "USD",
+      "logo": "https://financialmodelingprep.com/image-stock/PBF.png",
+      "etiqueta": "SOBREVALORADA",
+      "precio": 64.79,
+      "cambio_pct": 5.8,
+      "caida_desde_maximo_pct": -29.9,
+      "per_futuro": 4.5,
+      "ev_ebitda": 2.69,
+      "margen_bruto_pct": 9.9,
+      "margen_operativo_pct": 7.1,
+      "margen_neto_pct": 7,
+      "rango_52s": {
+        "min": 25.65,
+        "max": 92.46
+      },
+      "que_hace": "PBF Energy refina petróleo en EE. UU. y lo convierte en gasolina, diésel y combustible para aviones. Gana con la diferencia entre el precio del crudo y el de la gasolina.",
+      "que_paso": "Subió 5,8 % hoy, pero sigue 29,9 % por debajo de su máximo de 52 semanas. En las noticias no apareció una causa concreta para la subida.",
+      "roto_o_ruido": "Está en un mal momento del ciclo: perdió 534 millones en 2024 y 158 millones en 2025, y los ingresos bajaron de 46.830 a 29.332 millones.",
+      "lo_bueno": [
+        "Deuda neta de solo 167 millones de dólares.",
+        "El dato más reciente de crecimiento de ingresos es de 58,6 %."
+      ],
+      "lo_que_preocupa": [
+        "Caja libre de −783 millones de dólares en 2025.",
+        "Margen bruto de solo 9,9 %."
+      ],
+      "valoracion": {
+        "tasa_descuento_pct": 12,
+        "escenarios": [
+          {
+            "nombre": "pesimista",
+            "valor": 7.09,
+            "supuestos": "Caja libre creciendo -6 % al año; rentabilidad anual esperada 3.4 %"
+          },
+          {
+            "nombre": "base",
+            "valor": 8.88,
+            "supuestos": "Caja libre creciendo -3 % al año; rentabilidad anual esperada 3.8 %"
+          },
+          {
+            "nombre": "optimista",
+            "valor": 11.11,
+            "supuestos": "Caja libre creciendo 0 % al año; rentabilidad anual esperada 4.2 %"
+          }
+        ]
+      },
+      "calculo_al_reves": "El mercado descuenta una caja que crece **24,1 % al año**. El cálculo parte de una caja base de 166 millones, aunque en 2024 y 2025 fue negativa.",
+      "crecimiento_implicito_pct": 24.1,
+      "riesgos": [
+        "Que el margen de refinación se vuelva a apretar.",
+        "Que el precio del petróleo se mueva en contra."
+      ],
+      "cifras_a_vigilar": [
+        "Caja libre: que vuelva a ser positiva, por encima de 0.",
+        "Margen operativo: por encima de 7,1 %.",
+        "Deuda total: que no pase de 2.914 millones de dólares."
+      ],
+      "historia": [
+        {
+          "anio": 2022,
+          "ingresos": 46830,
+          "utilidad": 4202,
+          "utilidad_operativa": 4202,
+          "utilidad_neta": 2877,
+          "caja_libre": 4139,
+          "capex": 1.4,
+          "deuda": 2642,
+          "recompras": -156
+        },
+        {
+          "anio": 2023,
+          "ingresos": 38325,
+          "utilidad": 2025,
+          "utilidad_operativa": 2025,
+          "utilidad_neta": 2141,
+          "caja_libre": 679,
+          "capex": 1.7,
+          "deuda": 2044,
+          "recompras": -532
+        },
+        {
+          "anio": 2024,
+          "ingresos": 33115,
+          "utilidad": -646,
+          "utilidad_operativa": -646,
+          "utilidad_neta": -534,
+          "caja_libre": -347,
+          "capex": 1.2,
+          "deuda": 2314,
+          "recompras": -329
+        },
+        {
+          "anio": 2025,
+          "ingresos": 29332,
+          "utilidad": -918,
+          "utilidad_operativa": -918,
+          "utilidad_neta": -158,
+          "caja_libre": -783,
+          "capex": 2.4,
+          "deuda": 2914,
+          "recompras": null
+        }
+      ],
+      "precios_52s": [
+        {
+          "fecha": "2025-12-22",
+          "cierre": 26.15
+        },
+        {
+          "fecha": "2025-12-29",
+          "cierre": 28.53
+        },
+        {
+          "fecha": "2026-01-05",
+          "cierre": 32.77
+        },
+        {
+          "fecha": "2026-01-12",
+          "cierre": 29.53
+        },
+        {
+          "fecha": "2026-01-19",
+          "cierre": 33.41
+        },
+        {
+          "fecha": "2026-01-26",
+          "cierre": 33.46
+        },
+        {
+          "fecha": "2026-02-02",
+          "cierre": 35.51
+        },
+        {
+          "fecha": "2026-02-09",
+          "cierre": 34.54
+        },
+        {
+          "fecha": "2026-02-16",
+          "cierre": 34.38
+        },
+        {
+          "fecha": "2026-02-23",
+          "cierre": 35.6
+        },
+        {
+          "fecha": "2026-03-02",
+          "cierre": 43.25
+        },
+        {
+          "fecha": "2026-03-09",
+          "cierre": 43.5
+        },
+        {
+          "fecha": "2026-03-16",
+          "cierre": 49.32
+        },
+        {
+          "fecha": "2026-03-23",
+          "cierre": 51.23
+        },
+        {
+          "fecha": "2026-03-30",
+          "cierre": 45.39
+        },
+        {
+          "fecha": "2026-04-06",
+          "cierre": 40.67
+        },
+        {
+          "fecha": "2026-04-13",
+          "cierre": 37.16
+        },
+        {
+          "fecha": "2026-04-20",
+          "cierre": 40.74
+        },
+        {
+          "fecha": "2026-04-27",
+          "cierre": 43
+        },
+        {
+          "fecha": "2026-05-04",
+          "cierre": 40.71
+        },
+        {
+          "fecha": "2026-05-11",
+          "cierre": 42.3
+        },
+        {
+          "fecha": "2026-05-18",
+          "cierre": 40.21
+        },
+        {
+          "fecha": "2026-05-25",
+          "cierre": 40.7
+        },
+        {
+          "fecha": "2026-06-01",
+          "cierre": 42.5
+        },
+        {
+          "fecha": "2026-06-08",
+          "cierre": 41.89
+        },
+        {
+          "fecha": "2026-06-15",
+          "cierre": 37.29
+        },
+        {
+          "fecha": "2026-06-22",
+          "cierre": 43.11
+        },
+        {
+          "fecha": "2026-06-29",
+          "cierre": 47.81
+        },
+        {
+          "fecha": "2026-07-06",
+          "cierre": 53.18
+        },
+        {
+          "fecha": "2026-07-13",
+          "cierre": 62.75
+        },
+        {
+          "fecha": "2026-07-20",
+          "cierre": 61.63
+        },
+        {
+          "fecha": "2026-07-27",
+          "cierre": 72.28
+        },
+        {
+          "fecha": "2026-08-03",
+          "cierre": 61.71
+        },
+        {
+          "fecha": "2026-08-10",
+          "cierre": 71.85
+        },
+        {
+          "fecha": "2026-08-17",
+          "cierre": 73.53
+        },
+        {
+          "fecha": "2026-08-24",
+          "cierre": 71.28
+        },
+        {
+          "fecha": "2026-08-31",
+          "cierre": 74.34
+        },
+        {
+          "fecha": "2026-09-07",
+          "cierre": 78.3
+        },
+        {
+          "fecha": "2026-09-14",
+          "cierre": 77.19
+        },
+        {
+          "fecha": "2026-09-21",
+          "cierre": 73.69
+        },
+        {
+          "fecha": "2026-09-28",
+          "cierre": 80.78
+        },
+        {
+          "fecha": "2026-10-05",
+          "cierre": 84.27
+        },
+        {
+          "fecha": "2026-10-12",
+          "cierre": 84.52
+        },
+        {
+          "fecha": "2026-10-19",
+          "cierre": 76.17
+        },
+        {
+          "fecha": "2026-10-26",
+          "cierre": 78
+        },
+        {
+          "fecha": "2026-11-02",
+          "cierre": 67.27
+        },
+        {
+          "fecha": "2026-11-09",
+          "cierre": 71.28
+        },
+        {
+          "fecha": "2026-11-16",
+          "cierre": 61.46
+        },
+        {
+          "fecha": "2026-11-23",
+          "cierre": 57.46
+        },
+        {
+          "fecha": "2026-11-30",
+          "cierre": 61.94
+        },
+        {
+          "fecha": "2026-12-07",
+          "cierre": 56.3
+        },
+        {
+          "fecha": "2026-12-14",
+          "cierre": 60.17
+        },
+        {
+          "fecha": "2026-12-21",
+          "cierre": 60.92
+        },
+        {
+          "fecha": "2026-12-28",
+          "cierre": 61.25
+        },
+        {
+          "fecha": "2026-12-29",
+          "cierre": 64.79
+        }
+      ]
+    }
+  ],
+  "leccion": {
+    "titulo": "Buena empresa no es lo mismo que buena compra",
+    "texto": "Brink's es estable, Palo Alto Networks es líder y PBF casi no tiene deuda neta. Aun así, las tres salen sobrevaloradas, porque el precio ya supone más de lo que muestran sus números. En Palo Alto Networks, el mercado descuenta una caja que crece 28,9 % al año, frente al 16,1 % de su historia. Antes de enamorarte de un negocio, pregúntate cuánto crecimiento ya estás pagando."
+  },
+  "cierre": "Gracias por leer y feliz fin de año. Si te sirvió, compártela con alguien que esté aprendiendo a invertir."
+}
