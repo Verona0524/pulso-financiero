@@ -43,9 +43,10 @@ class NewsletterState extends ChangeNotifier {
   static const _kEditor = 'newsletter.editor';
   static const _kSubscribed = 'newsletter.subscribedEmail';
 
-  /// Dirección por defecto del feed público. Vacía hasta que se defina dónde
-  /// se alojan las ediciones; se puede cambiar en el modo editor.
-  static const defaultFeedUrl = '';
+  /// Dirección por defecto del feed público (servicios/publicar); se puede
+  /// cambiar en el modo editor.
+  static const defaultFeedUrl =
+      'https://pulso-newsletter.pulso-financiero.workers.dev/feed.json';
 
   /// Endpoint de suscripción por defecto (servicio de correo con doble
   /// confirmación). Vacío hasta elegir el servicio.
@@ -62,7 +63,9 @@ class NewsletterState extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    feedUrl = prefs.getString(_kFeedUrl) ?? defaultFeedUrl;
+    // Vacía (o borrada en el editor) vuelve a la dirección oficial.
+    final savedFeed = prefs.getString(_kFeedUrl) ?? '';
+    feedUrl = savedFeed.isEmpty ? defaultFeedUrl : savedFeed;
     subscribeUrl = prefs.getString(_kSubUrl) ?? defaultSubscribeUrl;
     editorMode = prefs.getBool(_kEditor) ?? false;
     subscribedEmail = prefs.getString(_kSubscribed);

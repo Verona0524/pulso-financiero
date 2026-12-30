@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../version.dart';
 import 'models.dart';
 
 /// Estado del apartado Dólar (solo versión personal).
@@ -22,9 +23,12 @@ class DollarState extends ChangeNotifier {
   static const _kUrl = 'dolar.url';
   static const maxLecturas = 60;
 
-  /// Dirección de `dolar.json`. Vacía hasta definir dónde lo publica el
-  /// agente; se escribe en el apartado Dólar.
-  static const defaultUrl = '';
+  /// Dirección de las lecturas. Es secreta: no va en el código, se pasa al
+  /// compilar la versión personal (`DOLAR_URL`, ver docs/dolar-json.md). La
+  /// versión pública la ignora aunque se la pasen.
+  static const defaultUrl = kPersonal
+      ? String.fromEnvironment('DOLAR_URL')
+      : '';
 
   /// De la más nueva a la más vieja.
   List<LecturaDolar> lecturas = [];
@@ -37,7 +41,9 @@ class DollarState extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    url = prefs.getString(_kUrl) ?? defaultUrl;
+    // Sin dirección propia (o borrada) se usa la que trae la app.
+    final saved = prefs.getString(_kUrl) ?? '';
+    url = saved.isEmpty ? defaultUrl : saved;
     for (final s in prefs.getStringList(_kLecturas) ?? const <String>[]) {
       try {
         _add(LecturaDolar.fromJson(jsonDecode(s) as Map<String, dynamic>));

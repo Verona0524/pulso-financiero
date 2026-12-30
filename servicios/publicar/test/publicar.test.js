@@ -112,6 +112,20 @@ test('la clave del dólar no se muestra ni entra en la carpeta que se sube', () 
   assert.deepEqual(readdirSync(join(base, 'privado')).sort(), ['dolar.json', 'historial.json']);
 });
 
+test('el archivo para compilar la app lleva el enlace, privado y sin mostrarlo', () => {
+  const base = join(dir, 'datos', 'dolar');
+  mkdirSync(base, { recursive: true });
+  assert.equal(correr('dolar', '--para-la-app').status, 1);
+  const enlace = 'https://pulso-dolar.x.workers.dev/SECRETO/historial.json';
+  writeFileSync(join(base, 'enlace.txt'), enlace);
+  const r = correr('dolar', '--para-la-app');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!r.stdout.includes('SECRETO'));
+  const app = join(base, 'app.json');
+  assert.deepEqual(JSON.parse(readFileSync(app, 'utf8')), { VERSION: 'personal', DOLAR_URL: enlace });
+  assert.equal(statSync(app).mode & 0o777, 0o600);
+});
+
 test('el historial no repite lecturas y pone primero la más nueva', () => {
   const vieja = { ...lectura, generado: '2026-12-11T14:05:00-05:00' };
   const h = unir(unir([lectura], vieja), { ...lectura, cierre: 1 });

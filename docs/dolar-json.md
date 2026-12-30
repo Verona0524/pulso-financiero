@@ -32,6 +32,7 @@ o una del día de más de 36 horas.
 
 ## Cómo llega a la app
 
-En el apartado Dólar, con el botón de enlace: se escribe la dirección `https` donde el
+La versión personal se compila con la dirección puesta (`DOLAR_URL`, ver el README de
+`servicios/publicar`). También se puede cambiar en el apartado Dólar, con el botón de enlace: se escribe la dirección `https` donde el
 agente publica el archivo, o se copia el archivo y se pega. Se publica en Cloudflare, en un
 proyecto aparte y detrás de un enlace con clave: ver [`servicios/publicar`](../servicios/publicar/README.md).

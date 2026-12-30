@@ -8,7 +8,7 @@ Dos proyectos **separados**, cada uno con su carpeta, su dirección y su configu
 | Quién lo ve | **Cualquiera** en internet; lo leen las dos versiones de la app | Solo quien tenga el enlace con la clave. Sin ella responde 404 |
 | Quién lo publica | Después de que Jhon apruebe esa edición | El agente del dólar, con cada lectura |
 
-**Nada de esto está publicado todavía.** El correo de la newsletter es otro servicio
+El correo de la newsletter es otro servicio
 ([`correo-newsletter`](../correo-newsletter/README.md)) y no hace falta para esto.
 
 El enlace del dólar funciona como una clave: quien lo reciba puede ver las lecturas.
@@ -33,9 +33,8 @@ node scripts/newsletter.js --retirar 2026-12-23                                 
 solo cuando Jhon dijo que sí a esa edición; por eso exige repetir la fecha.
 Retirarla la quita de la dirección, no de los teléfonos que no se han vuelto a conectar.
 
-La dirección `https://pulso-newsletter.<cuenta>.workers.dev/feed.json` va en la app:
-Newsletter, `⋯`, Modo editor, "Dirección del feed público"; y en `defaultFeedUrl`
-(`lib/newsletter/newsletter_state.dart`) para que la versión pública la traiga puesta.
+La dirección, `https://pulso-newsletter.pulso-financiero.workers.dev/feed.json`, ya viene
+puesta en las dos versiones de la app (`defaultFeedUrl`, `lib/newsletter/newsletter_state.dart`).
 
 ## Dólar (solo versión personal)
 
@@ -43,12 +42,15 @@ Newsletter, `⋯`, Modo editor, "Dirección del feed público"; y en `defaultFee
 node scripts/dolar.js salidas/dolar/dolar.json              # revisa, no publica
 node scripts/dolar.js salidas/dolar/dolar.json --publicar   # publica detrás del enlace
 node scripts/dolar.js --copiar-enlace                       # al portapapeles, para pegarlo en la app
+node scripts/dolar.js --para-la-app                         # archivo para compilar la app con el enlace puesto
 node scripts/dolar.js --cambiar-clave                       # el enlace anterior deja de servir
 ```
 
 La clave se crea sola en el Mac, no se muestra en pantalla y queda en
 `~/pulso-publicacion/dolar/` (nunca en el repositorio). El enlace **no** se pone en el
-código: se pega en la app, en Dólar, botón de enlace.
+código: la versión personal lo recibe al compilar, con
+`flutter build ios --dart-define-from-file=$HOME/pulso-publicacion/dolar/app.json`
+(ese archivo ya trae `VERSION=personal`), o se pega en la app, en Dólar, botón de enlace.
 
 ## Límites del plan gratis (consultados el 23 de diciembre de 2026)
 

@@ -2,11 +2,12 @@
 //   node scripts/dolar.js dolar.json               revisa; no publica
 //   node scripts/dolar.js dolar.json --publicar    la publica detrás del enlace secreto
 //   node scripts/dolar.js --copiar-enlace          copia el enlace al portapapeles (Mac)
+//   node scripts/dolar.js --para-la-app            deja el archivo para compilar la versión personal
 //   node scripts/dolar.js --cambiar-clave          el enlace anterior deja de servir
 // La clave se crea en el Mac, nunca se muestra en pantalla y no entra al repositorio.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { comprobar, correr, datos, esFecha, leerJson, subir } from './comun.js';
@@ -81,6 +82,16 @@ function copiarEnlace(base) {
   console.log('Enlace copiado. Pégalo en la app: Dólar, botón de enlace.');
 }
 
+/** Archivo para `flutter build --dart-define-from-file=…`: la app sale con el enlace puesto. */
+function prepararApp(base) {
+  const archivo = join(base, 'enlace.txt');
+  if (!existsSync(archivo)) throw new Error('Todavía no hay enlace: primero hay que publicar.');
+  const DOLAR_URL = readFileSync(archivo, 'utf8').trim();
+  const salida = join(base, 'app.json');
+  guardarPrivado(salida, JSON.stringify({ VERSION: 'personal', DOLAR_URL }));
+  console.log(`Listo. Compila la versión personal con: --dart-define-from-file=${salida}`);
+}
+
 export async function main(args) {
   const base = join(datos(), 'dolar');
   const guardado = join(base, 'historial.json');
@@ -88,6 +99,7 @@ export async function main(args) {
   const [primero, opcion] = args;
 
   if (args.length === 1 && primero === '--copiar-enlace') return copiarEnlace(base);
+  if (args.length === 1 && primero === '--para-la-app') return prepararApp(base);
   if (args.length === 1 && primero === '--cambiar-clave') {
     if (!historial.length) throw new Error('Todavía no hay nada publicado.');
     rmSync(join(base, 'clave.json'), { force: true });
@@ -97,7 +109,7 @@ export async function main(args) {
   }
   if (!primero || primero.startsWith('--') || args.length > 2 ||
       (args.length === 2 && opcion !== '--publicar')) {
-    throw new Error('Uso: node scripts/dolar.js dolar.json [--publicar] | --copiar-enlace | --cambiar-clave');
+    throw new Error('Uso: node scripts/dolar.js dolar.json [--publicar] | --copiar-enlace | --para-la-app | --cambiar-clave');
   }
   const lectura = revisarLectura(leerJson(primero));
   console.log(`Lectura del ${lectura.generado}`);

@@ -298,7 +298,7 @@ http.Client fakeMarkets() => MockClient((req) async {
 /// Newsletter con la edición de ejemplo y una anterior (para el archivo).
 Future<NewsletterState> newsletter() async {
   final s = NewsletterState(
-    client: MockClient((_) async => http.Response('', 404)),
+    client: MockClient((_) async => http.Response('{"ediciones": []}', 200)),
   );
   await s.init();
   final text = File('assets/newsletter/ejemplo.json').readAsStringSync();
